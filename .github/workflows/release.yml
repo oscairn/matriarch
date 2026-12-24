@@ -1,0 +1,208 @@
+name: Release
+
+# A tag v<version> builds, checks and publishes a release; a manual run (dry run by default) or a
+# pull request that changes the release setup does everything but publish, and uploads the files as
+# a workflow artifact. Nothing here signs: signing and the package import happen in oscairn/packages.
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - 'tools/release/**'
+      - 'tools/load-plugin.py'
+      - 'Types/**'
+      - 'Layouts/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, check and self-check without creating a release; upload the files as a workflow artifact'
+        type: boolean
+        default: true
+      cache:
+        description: 'Use the Cargo/Rust build caches (off: every job builds from nothing and saves nothing)'
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # An oscairn-mini that is online, even a busy one (the job then waits for it), else GitHub's.
+  choose-macos-runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.ORG_RUNNERS_READ_TOKEN }}
+          OURS: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [ "$OURS" = "true" ] && [ -n "$GH_TOKEN" ]; then
+            online=$(curl -sf --max-time 10 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              https://api.github.com/orgs/oscairn/actions/runners \
+              | jq '[.runners[] | select(.status == "online" and (.labels | map(.name) | index("oscairn-mini")))] | length' 2>/dev/null || echo 0)
+            if [ "${online:-0}" -gt 0 ]; then
+              echo 'runner=["self-hosted","macOS","ARM64","oscairn-mini"]' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo 'runner=["macos-15"]' >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [choose-macos-runner]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-15, lib: liboscairn_matriarch.dylib }
+          - { name: macos-x86_64, os: macos-15, lib: liboscairn_matriarch.dylib, target: x86_64-apple-darwin }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, lib: liboscairn_matriarch.so }
+          - { name: linux-x86_64, os: ubuntu-24.04, lib: liboscairn_matriarch.so }
+          - { name: windows-x86_64, os: windows-2025, lib: oscairn_matriarch.dll }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(needs.choose-macos-runner.outputs.runner) || matrix.os }}
+    env:
+      CARGO_TARGET_DIR: target-release
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (pinned by rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          if [ -n "${{ matrix.target }}" ]; then rustup target add ${{ matrix.target }}; fi
+      - name: Rust version
+        id: rust
+        run: echo "version=$(rustc -V | awk '{v=$2; if ($3 ~ /^\(/) v=v "-" substr($3, 2); print v}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Cargo
+        if: (github.event_name != 'workflow_dispatch' || inputs.cache) && vars.OSCAIRN_CI_CACHE != 'off'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target-release
+          key: cargo-release-${{ matrix.name }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+      - name: Build
+        run: |
+          set -euo pipefail
+          . tools/release/release.conf
+          target=${{ matrix.target }}
+          cargo build --locked --release -p "$CARGO_PACKAGE" ${target:+--target $target}
+          mkdir -p dist
+          cp "target-release/${target:+$target/}release/${{ matrix.lib }}" "dist/$NAME-${{ matrix.name }}.clap"
+      - name: Test
+        if: matrix.target == ''
+        run: cargo test --locked --release --workspace
+      - name: Load
+        if: matrix.target == ''
+        run: |
+          set -euo pipefail
+          . tools/release/release.conf
+          python3 tools/load-plugin.py "dist/$NAME-${{ matrix.name }}.clap" || python tools/load-plugin.py "dist/$NAME-${{ matrix.name }}.clap"
+      - name: Dependency check
+        if: runner.os != 'Windows'
+        run: |
+          set -euo pipefail
+          . tools/release/release.conf
+          python3 tools/release/check_deps.py "dist/$NAME-${{ matrix.name }}.clap" '${{ matrix.name }}'
+      - name: Init library
+        if: matrix.name == 'linux-x86_64'
+        run: |
+          set -euo pipefail
+          . tools/release/release.conf
+          python3 tools/release/init_library.py "dist/$NAME-${{ matrix.name }}.clap" "dist/$INIT_FILE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clap-${{ matrix.name }}
+          path: |
+            dist/*.clap
+            dist/*.olib
+
+  # The FANTOM runs the linux-arm64 file: the device image's glibc (2.44) and libstdc++ are newer
+  # than the runner's, and the allowlist check below is the image's own.
+  fantom-0:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: clap-linux-arm64
+          path: dist
+      - name: The device image's allowlist and glibc ceiling
+        run: |
+          set -euo pipefail
+          python3 tools/release/check_deps.py dist/*.clap linux-arm64
+          echo "fantom-0: dist/*.clap is the linux-arm64 build, within the device image's allowlist and glibc ceiling" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: [build, fantom-0]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag
+        id: tag
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v$(python3 tools/release/version.py)" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: clap-*
+          merge-multiple: true
+          path: dist
+      - name: Manifest and licences
+        run: |
+          set -euo pipefail
+          sdk=$(cargo metadata --locked --format-version 1 | python3 -c 'import json,os,sys; m=json.load(sys.stdin); print(os.path.normpath(os.path.dirname([p for p in m["packages"] if p["name"]=="oscairn-plugin"][0]["manifest_path"]) + "/../../.."))')
+          python3 tools/release/manifest.py "$TAG" dist "$sdk"
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+      - name: Self-check
+        run: |
+          set -euo pipefail
+          python3 tools/release/selfcheck.py dist
+      - name: Create release
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          . tools/release/release.conf
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes "Install from the Catalog in Oscairn (official repository), or download the signed package: https://github.com/oscairn/packages/raw/main/packages/$PACKAGE_ID/${TAG#v}.olib (available once this version is imported)." \
+            dist/*.clap dist/*.zip dist/*.olib dist/licenses.tar.gz dist/oscairn-release.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
+        with:
+          name: release-files
+          path: |
+            dist/*.clap
+            dist/*.zip
+            dist/*.olib
+            dist/licenses.tar.gz
+            dist/oscairn-release.json
