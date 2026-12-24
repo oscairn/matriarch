@@ -4,7 +4,7 @@ Semi-modular 4-voice paraphonic analog synthesizer plugin (`org.oscairn.matriarc
 
 ## Architecture
 
-- **`crates/matriarch-core`** (`oscairn-matriarch-core`, `#![no_std]`, zero heap allocation):
+- **`crates/matriarch-core`** (`oscairn-matriarch-core`, `#![no_std]`, no heap allocation while it plays):
   - **4 Band-Limited Analog VCOs** (`va_dsp::osc::Oscillator` × 4) with **1 / 2 / 4-voice Paraphony**, Triangle / Saw / Reverse Saw / Square waveforms, `16'`/`8'`/`4'`/`2'` octave switches, Osc 2–4 fine tuning, hard sync (`2→1`, `3→2`, `4→3`), smooth exponential glide, and White Noise (`va_dsp::osc::NoiseGen`).
   - **CP3-Style Mixer** with warm asymmetric transistor overdrive when pushed past noon.
   - **Dual 24 dB/oct Transistor Ladder Filters** (`va_dsp::filter::LadderFilter` × 2) with 3 routing modes (`Stereo LP/LP`, `Series HP/LP`, `Parallel LP/LP`), Master Cutoff, Filter 2 Spacing, independent Resonance 1 & 2 (up to self-oscillation), bipolar Envelope Amount, and Keyboard Tracking.

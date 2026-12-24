@@ -4,7 +4,8 @@
 //! `oscairn.voice-budget`, and deterministic state save/load around `oscairn-matriarch-core`.
 
 use oscairn_matriarch_core::{
-    Engine, FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, ParaphonyMode, PatchCord, PatchDest, PatchSource, Settings, TrigMode, MAX_PATCH_CORDS,
+    BbdDelay, Calibration, Engine, FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, ParaphonyMode, PatchCord, PatchDest, PatchSource, Settings,
+    TrigMode, MAX_PATCH_CORDS,
 };
 use oscairn_plugin::clap_sys::entry::clap_plugin_entry;
 use oscairn_plugin::clap_sys::events::{CLAP_NOTE_EXPRESSION_TUNING, CLAP_NOTE_EXPRESSION_VOLUME};
@@ -405,8 +406,12 @@ impl Plugin for Matriarch {
         Ok(())
     }
 
-    fn memory(&self, _rate: f64, _max_frames: u32) -> Option<Memory> {
-        Some(Memory { shared_bytes: 0, context_bytes: std::mem::size_of::<Engine>() as u64, asset_bytes: 0 })
+    fn memory(&self, rate: f64, _max_frames: u32) -> Option<Memory> {
+        Some(Memory {
+            shared_bytes: 0,
+            context_bytes: (std::mem::size_of::<Engine>() + BbdDelay::buffer_bytes(rate as f32, &Calibration::default())) as u64,
+            asset_bytes: 0,
+        })
     }
 
     fn set_voice_limits(&mut self, limit: u32, contexts: &[VoiceContext]) {

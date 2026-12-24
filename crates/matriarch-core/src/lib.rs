@@ -2,9 +2,11 @@
 //! `no_std` semi-modular 4-voice paraphonic analog synthesizer engine inspired by the Moog Matriarch,
 //! built on [`va_dsp`].
 //!
-//! Zero heap allocations, zero OS calls, suitable for embedded targets (`aarch64-unknown-none`)
+//! Only making an [`Engine`] and changing its sample rate or calibration allocate (the delay lines); no OS calls, suitable for embedded targets (`aarch64-unknown-none`)
 //! and real-time audio threads.
 #![no_std]
+
+extern crate alloc;
 
 pub mod calibration;
 pub mod delay;
