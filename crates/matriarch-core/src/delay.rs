@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Stereo Analog Bucket-Brigade Device (BBD) Delay (`#![no_std]`, zero heap allocation).
+//! Stereo Analog Bucket-Brigade Device (BBD) Delay (`#![no_std]`; only making it and changing its rate or calibration allocate).
 //!
 //! Models Matriarch's dual-channel analog BBD delay with independent L/R tap spacing,
 //! Stereo / Ping-Pong feedback routing, bucket-brigade 1-pole low-pass damping, soft
 //! feedback saturation, and subtle analog clock wobble.
 
 use crate::calibration::Calibration;
+use alloc::boxed::Box;
+use alloc::vec;
 use va_dsp::filter::OnePole;
 use va_dsp::lfo::{Lfo, LfoWave};
 use va_dsp::math::one_pole;
 use va_dsp::saturator::tanh_approx;
 
-/// Fixed power-of-two delay line length per channel (~682 ms at 48 kHz).
-pub const BBD_BUF_LEN: usize = 32_768;
-const BBD_BUF_MASK: usize = BBD_BUF_LEN - 1;
+/// Delay line length per channel: the power of two that holds the longest delay and its wobble at `sr`.
+fn buf_len(sr: f32, cal: &Calibration) -> usize {
+    (((cal.bbd_max_ms + cal.bbd_mod_depth_ms) * 0.001 * sr) as usize + 4).next_power_of_two()
+}
 
 /// Stereo analog BBD delay processor.
 pub struct BbdDelay {
-    buf_l: [f32; BBD_BUF_LEN],
-    buf_r: [f32; BBD_BUF_LEN],
+    buf_l: Box<[f32]>,
+    buf_r: Box<[f32]>,
     write_idx: usize,
     lp_l: OnePole,
     lp_r: OnePole,
@@ -40,10 +43,11 @@ impl BbdDelay {
         wobble_l.set_wave(LfoWave::Sine);
         wobble_r.set_wave(LfoWave::Sine);
         wobble_r.reset(0.25); // quadrature wobble between L and R BBD clocks
-        let init_samples = (0.280 * sr).clamp(16.0, (BBD_BUF_LEN - 4) as f32);
+        let len = buf_len(sr, cal);
+        let init_samples = (0.280 * sr).clamp(16.0, (len - 4) as f32);
         Self {
-            buf_l: [0.0; BBD_BUF_LEN],
-            buf_r: [0.0; BBD_BUF_LEN],
+            buf_l: vec![0.0; len].into(),
+            buf_r: vec![0.0; len].into(),
             write_idx: 0,
             lp_l: OnePole::new(),
             lp_r: OnePole::new(),
@@ -58,15 +62,34 @@ impl BbdDelay {
         }
     }
 
+    /// The bytes its delay lines take at `sample_rate`, beside its own size.
+    pub fn buffer_bytes(sample_rate: f32, cal: &Calibration) -> usize {
+        2 * buf_len(sample_rate.max(8_000.0), cal) * size_of::<f32>()
+    }
+
+    /// New, silent delay lines if the rate or calibration asks for another length.
+    fn fit(&mut self, cal: &Calibration) {
+        let len = buf_len(self.sr, cal);
+        if len != self.buf_l.len() {
+            self.buf_l = vec![0.0; len].into();
+            self.buf_r = vec![0.0; len].into();
+            self.write_idx = 0;
+        }
+    }
+
+    /// May allocate: not for the audio thread.
     pub fn set_sample_rate(&mut self, sample_rate: f32, cal: &Calibration) {
         self.sr = sample_rate.max(8_000.0);
         self.lpf_k = one_pole(f64::from(cal.bbd_lpf_hz), f64::from(self.sr));
         self.time_slew = one_pole(12.0, f64::from(self.sr));
         self.wobble_l.set_sample_rate(self.sr);
         self.wobble_r.set_sample_rate(self.sr);
+        self.fit(cal);
     }
 
+    /// May allocate: not for the audio thread.
     pub fn update_calibration(&mut self, cal: &Calibration) {
+        self.fit(cal);
         self.lpf_k = one_pole(f64::from(cal.bbd_lpf_hz), f64::from(self.sr));
     }
 
@@ -86,12 +109,13 @@ impl BbdDelay {
     }
 
     #[inline]
-    fn read_interp(buf: &[f32; BBD_BUF_LEN], write_idx: usize, delay_samples: f32) -> f32 {
-        let d = delay_samples.clamp(1.0, (BBD_BUF_LEN - 2) as f32);
+    fn read_interp(buf: &[f32], write_idx: usize, delay_samples: f32) -> f32 {
+        let d = delay_samples.clamp(1.0, (buf.len() - 2) as f32);
         let d_int = d as usize;
         let frac = d - d_int as f32;
-        let i0 = write_idx.wrapping_sub(d_int) & BBD_BUF_MASK;
-        let i1 = i0.wrapping_sub(1) & BBD_BUF_MASK;
+        let mask = buf.len() - 1; // a power of two
+        let i0 = write_idx.wrapping_sub(d_int) & mask;
+        let i1 = i0.wrapping_sub(1) & mask;
         buf[i0] + frac * (buf[i1] - buf[i0])
     }
 
@@ -110,7 +134,7 @@ impl BbdDelay {
         let l_ms = (base_ms * (1.0 - sp)).clamp(cal.bbd_min_ms, cal.bbd_max_ms);
         let r_ms = (base_ms * (1.0 + sp)).clamp(cal.bbd_min_ms, cal.bbd_max_ms);
 
-        let max_s = (BBD_BUF_LEN - 4) as f32;
+        let max_s = (self.buf_l.len() - 4) as f32;
         let target_l = (l_ms * 0.001 * self.sr).clamp(2.0, max_s);
         let target_r = (r_ms * 0.001 * self.sr).clamp(2.0, max_s);
 
@@ -147,7 +171,7 @@ impl BbdDelay {
 
         self.buf_l[self.write_idx] = write_l;
         self.buf_r[self.write_idx] = write_r;
-        self.write_idx = (self.write_idx + 1) & BBD_BUF_MASK;
+        self.write_idx = (self.write_idx + 1) & (self.buf_l.len() - 1);
 
         let wet_peak = wet_l.abs().max(wet_r.abs());
         self.tail_energy = self.tail_energy * 0.9995 + wet_peak * 0.0005;
@@ -161,6 +185,22 @@ impl BbdDelay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_longest_delay_lasts_as_long_at_every_rate() {
+        let cal = Calibration { bbd_mod_depth_ms: 0.0, ..Calibration::default() };
+        for sr in [44_100.0f32, 48_000.0, 96_000.0, 192_000.0, 384_000.0] {
+            let mut d = BbdDelay::new(sr, &cal);
+            assert_eq!(BbdDelay::buffer_bytes(sr, &cal), 4 * (d.buf_l.len() + d.buf_r.len()));
+            // Let the delay time slew to the maximum, then time an impulse.
+            for _ in 0..sr as usize {
+                d.tick(0.0, 0.0, 680.0, 0.0, 0.0, 1.0, false, &cal);
+            }
+            let echo = (0..sr as usize).find(|&i| d.tick(if i == 0 { 0.8 } else { 0.0 }, 0.0, 680.0, 0.0, 0.0, 1.0, false, &cal).0.abs() > 0.05);
+            let ms = echo.expect("an echo") as f32 / sr * 1000.0;
+            assert!((ms - 680.0).abs() < 0.5, "{ms} ms at {sr} Hz");
+        }
+    }
 
     #[test]
     fn bbd_stereo_and_ping_pong_delay_echoes() {

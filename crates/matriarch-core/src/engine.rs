@@ -57,16 +57,60 @@ impl Default for VoiceSlot {
     }
 }
 
+/// How fast a smoothed setting follows its knob (one-pole, about 5 ms).
+const SMOOTH_HZ: f64 = 30.0;
+
+/// The continuous settings followed per sample, so a knob sweep has no steps. The delay follows its time by itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Smoothed {
+    cutoff_hz: f32,
+    /// Mapped to the filters' feedback.
+    res1: f32,
+    res2: f32,
+    delay_mix: f32,
+    /// Linear.
+    gain: f32,
+}
+
+impl Smoothed {
+    fn of(s: &Settings, cal: &Calibration) -> Self {
+        Self {
+            cutoff_hz: s.cutoff_hz,
+            res1: cal.map_resonance(s.resonance_1),
+            res2: cal.map_resonance(s.resonance_2),
+            delay_mix: s.delay_mix,
+            gain: db_to_gain(s.volume_db),
+        }
+    }
+
+    #[inline]
+    fn follow(&mut self, to: &Self, k: f32) {
+        // Arrives when it is close or f32 has no smaller step, rather than creep through denormals towards zero.
+        let step = |v: &mut f32, to: f32| {
+            let next = *v + k * (to - *v);
+            *v = if next == *v || (to - next).abs() < 1e-6 { to } else { next };
+        };
+        step(&mut self.cutoff_hz, to.cutoff_hz);
+        step(&mut self.res1, to.res1);
+        step(&mut self.res2, to.res2);
+        step(&mut self.delay_mix, to.delay_mix);
+        step(&mut self.gain, to.gain);
+    }
+}
+
 /// Complete `#![no_std]` semi-modular 4-voice paraphonic analog synthesizer engine.
 pub struct Engine {
     sr: f32,
     settings: Settings,
+    smoothed: Smoothed,
     cal: Calibration,
     patchbay: Patchbay,
 
     // Paraphonic voice allocator
     voices: [VoiceSlot; MAX_VOICES],
     voice_limit: usize,
+    /// Notes the voice limit took, for `on_end` at the next chance.
+    shed: [Option<Note>; MAX_VOICES],
     note_counter: u64,
     last_key: f32,
     last_velocity: f32,
@@ -120,10 +164,12 @@ impl Engine {
         let mut engine = Self {
             sr,
             settings,
+            smoothed: Smoothed::of(&settings, &cal),
             cal,
             patchbay: Patchbay::from_cords(settings.patch_cords),
             voices: [VoiceSlot::default(); MAX_VOICES],
             voice_limit: 0,
+            shed: [None; MAX_VOICES],
             note_counter: 0,
             last_key: 60.0,
             last_velocity: 0.8,
@@ -166,7 +212,11 @@ impl Engine {
         self.apply_settings();
     }
 
+    /// While it sounds, cutoff, resonance, delay mix and volume glide to their new values; a silent engine takes them at once.
     pub fn set(&mut self, settings: Settings) {
+        if self.quiet() {
+            self.smoothed = Smoothed::of(&settings, &self.cal);
+        }
         self.settings = settings;
         self.patchbay.set_cords(settings.patch_cords);
         self.apply_settings();
@@ -195,9 +245,29 @@ impl Engine {
         self.apply_settings();
     }
 
-    /// Sets host voice-budget cap (`0` = uncapped beyond paraphony mode).
+    /// Sets host voice-budget cap (`0` = uncapped beyond paraphony mode). Notes over it end: released ones first, then
+    /// the oldest. The ones that stay move to the slots in use; `on_end` hears of the others at the next render or note.
     pub fn set_voice_limit(&mut self, limit: usize) {
         self.voice_limit = limit;
+        let cap = self.effective_voice_count();
+        while self.voices.iter().filter(|v| v.note.is_some()).count() > cap {
+            let Some(v) = self.voices.iter_mut().filter(|v| v.note.is_some()).min_by_key(|v| (v.held || v.sustained, v.age)) else { break };
+            let note = core::mem::take(v).note;
+            if let Some(slot) = self.shed.iter_mut().find(|s| s.is_none()) {
+                *slot = note;
+            }
+        }
+        for i in 0..cap {
+            if self.voices[i].note.is_none() {
+                if let Some(from) = (cap..MAX_VOICES).find(|&j| self.voices[j].note.is_some()) {
+                    self.voices.swap(i, from);
+                }
+            }
+        }
+    }
+
+    fn report_shed(&mut self, on_end: &mut impl FnMut(Note)) {
+        self.shed.iter_mut().filter_map(Option::take).for_each(on_end);
     }
 
     fn effective_voice_count(&self) -> usize {
@@ -237,6 +307,8 @@ impl Engine {
 
     pub fn reset(&mut self) {
         self.voices = [VoiceSlot::default(); MAX_VOICES];
+        self.shed = [None; MAX_VOICES];
+        self.smoothed = Smoothed::of(&self.settings, &self.cal);
         self.note_counter = 0;
         self.sustain_pedal = false;
         self.pitch_bend = 0.0;
@@ -264,6 +336,7 @@ impl Engine {
 
     /// Triggers a note-on, calling `on_end` if an existing note had to be stolen.
     pub fn note_on(&mut self, note: Note, velocity: f32, mut on_end: impl FnMut(Note)) {
+        self.report_shed(&mut on_end);
         let cap = self.effective_voice_count();
         let was_gated = self.any_gated();
         let vel = velocity.clamp(0.0, 1.0);
@@ -416,6 +489,7 @@ impl Engine {
 
     /// Renders a stereo audio block into `left` and `right`, calling `on_end` for notes that finished.
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32], mut on_end: impl FnMut(Note)) {
+        self.report_shed(&mut on_end);
         let frames = left.len().min(right.len());
         let glide_k = if self.settings.glide_s > 1e-4 {
             // Smooth exponential portamento time constant.
@@ -423,9 +497,8 @@ impl Engine {
         } else {
             1.0
         };
-        let master_gain = db_to_gain(self.settings.volume_db);
-        let res1 = self.cal.map_resonance(self.settings.resonance_1);
-        let res2 = self.cal.map_resonance(self.settings.resonance_2);
+        let target = Smoothed::of(&self.settings, &self.cal);
+        let smooth_k = one_pole(SMOOTH_HZ, f64::from(self.sr));
         let bend_st = self.pitch_bend * self.settings.pitch_bend_range;
         let vel_gain = (1.0 - self.settings.velocity_sens) + self.settings.velocity_sens * self.last_velocity;
         let kb_cv = (self.last_key - 60.0) / 12.0;
@@ -440,6 +513,8 @@ impl Engine {
         let mut block_peak = 0.0f32;
 
         for i in 0..frames {
+            self.smoothed.follow(&target, smooth_k);
+            let Smoothed { cutoff_hz, res1, res2, delay_mix, gain } = self.smoothed;
             let lfo_val = self.lfo.tick(self.settings.lfo_rate_hz);
             let f_env = self.filter_env.tick();
             let a_env = self.amp_env.tick();
@@ -517,9 +592,8 @@ impl Engine {
             let cut2_cv = self.patchbay.eval(PatchDest::Cutoff2In, &signals, norm_cut);
 
             let kb_oct = kb_cv * self.settings.kb_track;
-            let f1_hz =
-                (self.settings.cutoff_hz * (kb_oct + cut1_cv * self.cal.cutoff_cv_octaves).exp2_()).clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
-            let f2_hz = (self.settings.cutoff_hz * (kb_oct + self.settings.filter_spacing_st * (1.0 / 12.0) + cut2_cv * self.cal.cutoff_cv_octaves).exp2_())
+            let f1_hz = (cutoff_hz * (kb_oct + cut1_cv * self.cal.cutoff_cv_octaves).exp2_()).clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
+            let f2_hz = (cutoff_hz * (kb_oct + self.settings.filter_spacing_st * (1.0 / 12.0) + cut2_cv * self.cal.cutoff_cv_octaves).exp2_())
                 .clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
 
             let (filt_l, filt_r) = match self.settings.filter_routing {
@@ -552,19 +626,11 @@ impl Engine {
             let delay_time = self.settings.delay_time_ms * (dt_cv.clamp(-1.0, 1.0) * 1.5).exp2_();
             let delay_fb = (self.settings.delay_feedback + fb_cv * 0.5).clamp(0.0, 0.98);
 
-            let (del_l, del_r) = self.delay.tick(
-                vca_l,
-                vca_r,
-                delay_time,
-                self.settings.delay_spacing,
-                delay_fb,
-                self.settings.delay_mix,
-                self.settings.delay_ping_pong,
-                &self.cal,
-            );
+            let (del_l, del_r) =
+                self.delay.tick(vca_l, vca_r, delay_time, self.settings.delay_spacing, delay_fb, delay_mix, self.settings.delay_ping_pong, &self.cal);
 
-            let out_l = del_l * master_gain;
-            let out_r = del_r * master_gain;
+            let out_l = del_l * gain;
+            let out_r = del_r * gain;
             left[i] = out_l;
             right[i] = out_r;
             block_peak = block_peak.max(out_l.abs().max(out_r.abs()));
@@ -612,6 +678,70 @@ mod tests {
             eng.render(&mut l, &mut r, |_| {});
             let peak = l.iter().chain(r.iter()).fold(0.0f32, |m, &x| m.max(x.abs()));
             assert!(peak > 0.01 && peak.is_finite(), "{mode:?} peak={peak}");
+        }
+    }
+
+    #[test]
+    fn a_lowered_voice_limit_ends_the_notes_over_it() {
+        extern crate std;
+        use std::vec::Vec;
+        let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+        let mut eng = Engine::new(48_000.0, Settings { paraphony: ParaphonyMode::Quad, delay_mix: 0.0, ..Settings::default() });
+        for k in 0..4 {
+            eng.note_on(note(k, 60 + k as i16), 0.8, |_| {});
+        }
+        eng.render(&mut l, &mut r, |_| {});
+        // The newest note is released: it goes first, then the oldest.
+        eng.note_off(note(3, 63), 0.0);
+        eng.set_voice_limit(2);
+        assert_eq!(eng.sounding(), 2);
+        let mut ended = Vec::new();
+        eng.render(&mut l, &mut r, |n| ended.push(n.id));
+        ended.sort_unstable();
+        assert_eq!(ended, [0, 3]);
+        eng.set_voice_limit(1);
+        assert_eq!(eng.active_notes().map(|(n, _)| n.id).collect::<Vec<_>>(), [2]);
+        assert_eq!(eng.target_osc_pitch(3).0, 62.0, "the note that stays has the oscillators");
+        // A note tells of what was shed before it, and the limit still holds.
+        ended.clear();
+        eng.note_on(note(4, 70), 0.8, |n| ended.push(n.id));
+        assert_eq!(ended, [1, 2]);
+        eng.render(&mut l, &mut r, |n| ended.push(n.id));
+        assert_eq!((ended.len(), eng.sounding()), (2, 1));
+        assert!(l.iter().any(|x| x.abs() > 0.01), "it still sounds");
+        // Raising the limit takes nothing.
+        eng.set_voice_limit(0);
+        assert_eq!(eng.sounding(), 1);
+    }
+
+    #[test]
+    fn knobs_glide_while_it_sounds_and_jump_while_it_is_silent() {
+        let low = Settings { cutoff_hz: 200.0, resonance_1: 0.1, resonance_2: 0.1, delay_mix: 0.0, volume_db: -40.0, ..Settings::default() };
+        let high = Settings { cutoff_hz: 9000.0, resonance_1: 0.8, resonance_2: 0.8, delay_mix: 0.9, volume_db: 0.0, ..low };
+        let values = |s: Smoothed| [s.cutoff_hz, s.res1, s.res2, s.delay_mix, s.gain];
+        let mut eng = Engine::new(48_000.0, Settings::default());
+        for (from, to) in [(low, high), (high, low)] {
+            eng.reset();
+            eng.set(from);
+            let (a, b) = (values(Smoothed::of(&from, &eng.cal)), values(Smoothed::of(&to, &eng.cal)));
+            assert_eq!(values(eng.smoothed), a, "a silent engine takes them at once");
+            eng.note_on(note(1, 60), 0.8, |_| {});
+            let (mut l, mut r) = ([0.0f32; 1], [0.0f32; 1]);
+            for _ in 0..4800 {
+                eng.render(&mut l, &mut r, |_| {});
+            }
+            eng.set(to);
+            let mut last = values(eng.smoothed);
+            assert_eq!(last, a);
+            for _ in 0..4800 {
+                eng.render(&mut l, &mut r, |_| {});
+                let now = values(eng.smoothed);
+                for i in 0..5 {
+                    assert!((now[i] - last[i]).abs() <= 0.005 * (b[i] - a[i]).abs(), "value {i} steps from {} to {}", last[i], now[i]);
+                }
+                last = now;
+            }
+            assert_eq!(last, b, "they arrive within 100 ms");
         }
     }
 
