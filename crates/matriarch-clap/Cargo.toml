@@ -1,0 +1,22 @@
+[package]
+name = "oscairn-matriarch"
+description = "Oscairn Matriarch: CLAP plugin around the semi-modular analog synthesizer engine"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+oscairn-matriarch-core = { path = "../matriarch-core" }
+oscairn-plugin.workspace = true
+
+[dev-dependencies]
+oscairn-layout.workspace = true
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -1,0 +1,437 @@
+{
+ "format": "oscairn.layout",
+ "version": 1,
+ "screen": {
+  "mode": "full",
+  "min": {
+   "width": 640,
+   "height": 340
+  },
+  "grid": {
+   "columns": 16,
+   "rows": 8
+  }
+ },
+ "pages": [
+  {
+   "id": "play",
+   "title": "Play",
+   "elements": [
+    {
+     "element": "list",
+     "label": "Paraphony",
+     "parameter": { "id": 1 },
+     "place": { "x": 0, "y": 0, "w": 8, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Trig Mode",
+     "parameter": { "id": 2 },
+     "place": { "x": 8, "y": 0, "w": 8, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Glide",
+     "parameter": { "id": 3 },
+     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Velocity",
+     "parameter": { "id": 6 },
+     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "slider",
+     "label": "Volume",
+     "parameter": { "id": 4 },
+     "place": { "x": 0, "y": 3, "w": 8, "h": 1 }
+    },
+    {
+     "element": "stepper",
+     "label": "Pitch Bend Range",
+     "parameter": { "id": 5 },
+     "place": { "x": 8, "y": 3, "w": 8, "h": 1 }
+    }
+   ]
+  },
+  {
+   "id": "osc12",
+   "title": "Osc 1 & 2",
+   "elements": [
+    {
+     "element": "list",
+     "label": "Osc 1 Wave",
+     "parameter": { "id": 10 },
+     "place": { "x": 0, "y": 0, "w": 8, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Osc 1 Octave",
+     "parameter": { "id": 11 },
+     "place": { "x": 8, "y": 0, "w": 8, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Osc 1 Level",
+     "parameter": { "id": 12 },
+     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "list",
+     "label": "Osc 2 Wave",
+     "parameter": { "id": 13 },
+     "place": { "x": 0, "y": 3, "w": 8, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Osc 2 Octave",
+     "parameter": { "id": 14 },
+     "place": { "x": 8, "y": 3, "w": 8, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Osc 2 Tune",
+     "parameter": { "id": 15 },
+     "place": { "x": 0, "y": 4, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Osc 2 Level",
+     "parameter": { "id": 17 },
+     "place": { "x": 4, "y": 4, "w": 4, "h": 2 }
+    },
+    {
+     "element": "list",
+     "label": "Sync 2->1",
+     "parameter": { "id": 16 },
+     "place": { "x": 8, "y": 4, "w": 8, "h": 1 }
+    }
+   ]
+  },
+  {
+   "id": "osc34",
+   "title": "Osc 3 & 4",
+   "elements": [
+    {
+     "element": "list",
+     "label": "Osc 3 Wave",
+     "parameter": { "id": 18 },
+     "place": { "x": 0, "y": 0, "w": 8, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Osc 3 Octave",
+     "parameter": { "id": 19 },
+     "place": { "x": 8, "y": 0, "w": 8, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Osc 3 Tune",
+     "parameter": { "id": 20 },
+     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Osc 3 Level",
+     "parameter": { "id": 22 },
+     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "list",
+     "label": "Sync 3->2",
+     "parameter": { "id": 21 },
+     "place": { "x": 8, "y": 1, "w": 8, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Osc 4 Wave",
+     "parameter": { "id": 23 },
+     "place": { "x": 0, "y": 3, "w": 8, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Osc 4 Octave",
+     "parameter": { "id": 24 },
+     "place": { "x": 8, "y": 3, "w": 8, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Osc 4 Tune",
+     "parameter": { "id": 25 },
+     "place": { "x": 0, "y": 4, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Osc 4 Level",
+     "parameter": { "id": 27 },
+     "place": { "x": 4, "y": 4, "w": 4, "h": 2 }
+    },
+    {
+     "element": "list",
+     "label": "Sync 4->3",
+     "parameter": { "id": 26 },
+     "place": { "x": 8, "y": 4, "w": 8, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Noise",
+     "parameter": { "id": 28 },
+     "place": { "x": 0, "y": 6, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "CP3 Drive",
+     "parameter": { "id": 29 },
+     "place": { "x": 4, "y": 6, "w": 4, "h": 2 }
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "Dual Filter",
+   "elements": [
+    {
+     "element": "list",
+     "label": "Filter Mode",
+     "parameter": { "id": 30 },
+     "place": { "x": 0, "y": 0, "w": 16, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Cutoff",
+     "parameter": { "id": 31 },
+     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Spacing",
+     "parameter": { "id": 32 },
+     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Resonance 1",
+     "parameter": { "id": 33 },
+     "place": { "x": 8, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Resonance 2",
+     "parameter": { "id": 34 },
+     "place": { "x": 12, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Env Amount",
+     "parameter": { "id": 35 },
+     "place": { "x": 0, "y": 3, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "KB Track",
+     "parameter": { "id": 36 },
+     "place": { "x": 4, "y": 3, "w": 4, "h": 2 }
+    }
+   ]
+  },
+  {
+   "id": "env",
+   "title": "Envelopes",
+   "elements": [
+    {
+     "element": "knob",
+     "label": "Filter Attack",
+     "parameter": { "id": 40 },
+     "place": { "x": 0, "y": 0, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Filter Decay",
+     "parameter": { "id": 41 },
+     "place": { "x": 4, "y": 0, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Filter Sustain",
+     "parameter": { "id": 42 },
+     "place": { "x": 8, "y": 0, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Filter Release",
+     "parameter": { "id": 43 },
+     "place": { "x": 12, "y": 0, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Amp Attack",
+     "parameter": { "id": 44 },
+     "place": { "x": 0, "y": 2, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Amp Decay",
+     "parameter": { "id": 45 },
+     "place": { "x": 4, "y": 2, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Amp Sustain",
+     "parameter": { "id": 46 },
+     "place": { "x": 8, "y": 2, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Amp Release",
+     "parameter": { "id": 47 },
+     "place": { "x": 12, "y": 2, "w": 4, "h": 2 }
+    }
+   ]
+  },
+  {
+   "id": "lfo_delay",
+   "title": "LFO & Delay",
+   "elements": [
+    {
+     "element": "list",
+     "label": "LFO Shape",
+     "parameter": { "id": 51 },
+     "place": { "x": 0, "y": 0, "w": 16, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "LFO Rate",
+     "parameter": { "id": 50 },
+     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Pitch Mod",
+     "parameter": { "id": 52 },
+     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Cutoff Mod",
+     "parameter": { "id": 53 },
+     "place": { "x": 8, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "PW Mod",
+     "parameter": { "id": 54 },
+     "place": { "x": 12, "y": 1, "w": 4, "h": 2 }
+    },
+    {
+     "element": "list",
+     "label": "Delay Mode",
+     "parameter": { "id": 64 },
+     "place": { "x": 0, "y": 4, "w": 16, "h": 1 }
+    },
+    {
+     "element": "knob",
+     "label": "Delay Time",
+     "parameter": { "id": 60 },
+     "place": { "x": 0, "y": 5, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Delay Spacing",
+     "parameter": { "id": 61 },
+     "place": { "x": 4, "y": 5, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Feedback",
+     "parameter": { "id": 62 },
+     "place": { "x": 8, "y": 5, "w": 4, "h": 2 }
+    },
+    {
+     "element": "knob",
+     "label": "Delay Mix",
+     "parameter": { "id": 63 },
+     "place": { "x": 12, "y": 5, "w": 4, "h": 2 }
+    }
+   ]
+  },
+  {
+   "id": "patchbay",
+   "title": "Patchbay",
+   "elements": [
+    {
+     "element": "list",
+     "label": "Patch 1 Src",
+     "parameter": { "id": 70 },
+     "place": { "x": 0, "y": 0, "w": 5, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Patch 1 Dst",
+     "parameter": { "id": 71 },
+     "place": { "x": 5, "y": 0, "w": 5, "h": 1 }
+    },
+    {
+     "element": "slider",
+     "label": "Patch 1 Amt",
+     "parameter": { "id": 72 },
+     "place": { "x": 10, "y": 0, "w": 6, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Patch 2 Src",
+     "parameter": { "id": 73 },
+     "place": { "x": 0, "y": 2, "w": 5, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Patch 2 Dst",
+     "parameter": { "id": 74 },
+     "place": { "x": 5, "y": 2, "w": 5, "h": 1 }
+    },
+    {
+     "element": "slider",
+     "label": "Patch 2 Amt",
+     "parameter": { "id": 75 },
+     "place": { "x": 10, "y": 2, "w": 6, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Patch 3 Src",
+     "parameter": { "id": 76 },
+     "place": { "x": 0, "y": 4, "w": 5, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Patch 3 Dst",
+     "parameter": { "id": 77 },
+     "place": { "x": 5, "y": 4, "w": 5, "h": 1 }
+    },
+    {
+     "element": "slider",
+     "label": "Patch 3 Amt",
+     "parameter": { "id": 78 },
+     "place": { "x": 10, "y": 4, "w": 6, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Patch 4 Src",
+     "parameter": { "id": 79 },
+     "place": { "x": 0, "y": 6, "w": 5, "h": 1 }
+    },
+    {
+     "element": "list",
+     "label": "Patch 4 Dst",
+     "parameter": { "id": 80 },
+     "place": { "x": 5, "y": 6, "w": 5, "h": 1 }
+    },
+    {
+     "element": "slider",
+     "label": "Patch 4 Amt",
+     "parameter": { "id": 81 },
+     "place": { "x": 10, "y": 6, "w": 6, "h": 1 }
+    }
+   ]
+  }
+ ]
+}

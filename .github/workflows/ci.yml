@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The organization's own Mac when it is online, even if it is busy (the job then waits for it); else GitHub's. Code
+  # from outside the repository never runs on it.
+  choose-macos-runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.ORG_RUNNERS_READ_TOKEN }}
+          OURS: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [ "$OURS" = "true" ] && [ -n "$GH_TOKEN" ]; then
+            online=$(curl -sf --max-time 10 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              https://api.github.com/orgs/oscairn/actions/runners \
+              | jq '[.runners[] | select(.status == "online" and (.labels | map(.name) | index("oscairn-mini")))] | length' 2>/dev/null || echo 0)
+            if [ "${online:-0}" -gt 0 ]; then
+              echo 'runner=["self-hosted","macOS","ARM64","oscairn-mini"]' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo 'runner=["macos-15"]' >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [choose-macos-runner]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, os: macos-15, lib: liboscairn_matriarch.dylib }
+          # Built on an ARM Mac, so its tests do not run.
+          - { platform: macos-x86_64, os: macos-15, lib: liboscairn_matriarch.dylib, target: x86_64-apple-darwin }
+          - { platform: linux-x86_64, os: ubuntu-24.04, lib: liboscairn_matriarch.so }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm, lib: liboscairn_matriarch.so }
+          - { platform: windows-x86_64, os: windows-2025, lib: oscairn_matriarch.dll }
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os == 'macos-15' && fromJSON(needs.choose-macos-runner.outputs.runner) || matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (pinned by rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          if [ -n "${{ matrix.target }}" ]; then rustup target add ${{ matrix.target }}; fi
+      - name: Format and lints
+        if: matrix.platform == 'linux-x86_64'
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test
+        if: matrix.target == ''
+        run: cargo test --locked --release --workspace
+      - name: Test with overflow and debug assertions
+        if: matrix.platform == 'linux-x86_64'
+        run: cargo test --locked --workspace
+      - name: Build
+        run: |
+          set -euo pipefail
+          target=${{ matrix.target }}
+          cargo build --locked --release -p oscairn-matriarch ${target:+--target $target}
+          mkdir -p dist
+          cp "target/${target:+$target/}release/${{ matrix.lib }}" "dist/oscairn-matriarch-${{ matrix.platform }}.clap"
+      - name: The init library, from the built plugin
+        if: matrix.platform == 'linux-x86_64'
+        run: python3 tools/release/init_library.py dist/oscairn-matriarch-linux-x86_64.clap dist/oscairn-matriarch-init.olib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clap-${{ matrix.platform }}
+          path: dist/*
+
+  no-std:
+    # The engine builds without the standard library, for an instrument with no operating system.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-unknown-none
+      - run: cargo build --locked --release -p oscairn-matriarch-core --target aarch64-unknown-none

@@ -1,0 +1,25 @@
+# Oscairn Matriarch: the semi-modular analog synth engine (matriarch-core, no_std)
+# and its CLAP plugin on the Oscairn plugin SDK (matriarch-clap).
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2021"
+license = "AGPL-3.0-or-later"
+rust-version = "1.95"
+
+[workspace.dependencies]
+va-dsp = { git = "https://github.com/oscairn/va-dsp.git", tag = "v0.1.0", default-features = false, features = ["libm"] }
+oscairn-plugin = { git = "https://github.com/oscairn/oscairn", rev = "f04b9455f49206656079f952cb52c6675ab9a90a" }
+oscairn-layout = { git = "https://github.com/oscairn/oscairn", rev = "ac2c4a1be0791c0f791375b712e9bdee87d19014" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
