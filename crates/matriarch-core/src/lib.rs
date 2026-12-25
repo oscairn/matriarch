@@ -8,14 +8,17 @@
 
 extern crate alloc;
 
+pub mod arp;
 pub mod calibration;
 pub mod delay;
 pub mod engine;
+pub mod jacks;
 pub mod params;
 pub mod patchbay;
 
 pub use calibration::Calibration;
 pub use delay::BbdDelay;
 pub use engine::{Engine, Note, MAX_VOICES};
-pub use params::{FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, ParaphonyMode, Settings, TrigMode};
+pub use jacks::{JackIn, JackOut};
+pub use params::{ArpMode, FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, Panel, ParaphonyMode, PitchAssign, Settings, TrigMode, VcaMode};
 pub use patchbay::{PatchCord, PatchDest, PatchSignals, PatchSource, Patchbay, MAX_PATCH_CORDS};
