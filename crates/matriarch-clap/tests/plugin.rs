@@ -182,3 +182,63 @@ fn layout_passes_host_check_and_exposes_every_parameter_once() {
     expected.sort_unstable();
     assert_eq!(shown, expected, "every parameter must appear once in Layouts/matriarch.json");
 }
+
+/// Every state under `tests/states/<version>/` (each written by that version) opens, saves the same bytes again
+/// and sounds. The packages repository's `state-check` plays the same files with the published builds.
+#[test]
+fn the_saved_states_of_every_release_open_and_sound() {
+    let mut count = 0;
+    for version in std::fs::read_dir(Path::new(ROOT).join("tests/states")).unwrap() {
+        let version = version.unwrap().path();
+        if !version.is_dir() {
+            continue;
+        }
+        for file in std::fs::read_dir(&version).unwrap() {
+            let file = file.unwrap().path();
+            if file.extension().is_none_or(|e| e != "state") {
+                continue;
+            }
+            let bytes = std::fs::read(&file).unwrap();
+            let mut r = Rig::new();
+            assert!(r.h.load(&bytes), "{}", file.display());
+            assert_eq!(r.h.save().unwrap(), bytes, "{}", file.display());
+            r.block(&[on(1, 60, 0.8)]);
+            assert!(r.blocks(40).0 > 0.02, "{}", file.display());
+            count += 1;
+        }
+    }
+    assert!(count >= 3, "{count} states");
+}
+
+/// Writes a release's states: run it on the release's own tag, then `cargo test -p oscairn-matriarch --test plugin
+/// write_the_states -- --ignored`.
+#[test]
+#[ignore = "writes tests/states/<version>/"]
+fn write_the_states() {
+    let out = Path::new(ROOT).join("tests/states").join(env!("CARGO_PKG_VERSION"));
+    std::fs::create_dir_all(&out).unwrap();
+    let set = |id, value| Send::Param { time: 0, id, value };
+    let cases = [
+        ("default.state", vec![]),
+        (
+            "quad-ping-pong.state",
+            vec![set(id::PARAPHONY, 2.0), set(id::DELAY_MODE, 1.0), set(id::DELAY_TIME, 680.0), set(id::DELAY_FEEDBACK, 0.6), set(id::DELAY_MIX, 0.5)],
+        ),
+        (
+            "series-patched.state",
+            vec![
+                set(id::FILTER_ROUTING, 1.0),
+                set(id::RESONANCE_1, 0.5),
+                set(id::RESONANCE_2, 0.6),
+                set(id::PATCH1_SRC, 1.0),
+                set(id::PATCH1_DST, 1.0),
+                set(id::PATCH1_AMT, -0.6),
+            ],
+        ),
+    ];
+    for (name, events) in cases {
+        let mut r = Rig::new();
+        r.block(&events);
+        std::fs::write(out.join(name), r.h.save().unwrap()).unwrap();
+    }
+}
