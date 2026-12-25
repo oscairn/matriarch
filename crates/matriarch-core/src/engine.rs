@@ -341,6 +341,18 @@ impl Engine {
         let was_gated = self.any_gated();
         let vel = velocity.clamp(0.0, 1.0);
 
+        // Starting a new phrase from 0 held/sustained keys (even while a release tail is still
+        // ringing) clears all leftover released voices so all oscillators track the newly pressed
+        // key in unison instead of re-sounding pitches from the previous chord.
+        if !was_gated {
+            for v in &mut self.voices {
+                if let Some(old) = v.note.take() {
+                    on_end(old);
+                }
+                *v = VoiceSlot::default();
+            }
+        }
+
         // Choose slot: reuse same key if already active, else first free slot, else steal oldest.
         let slot_idx = if let Some(i) = (0..cap).find(|&i| self.voices[i].note.is_some_and(|n| n.key == note.key)) {
             i
@@ -469,22 +481,42 @@ impl Engine {
             && self.out_peak < 1e-5
     }
 
-    /// Resolves the target MIDI pitch for oscillator `osc_idx` (`0..4`) under current paraphony mode.
+    /// Resolves the target MIDI pitch and note volume for oscillator `osc_idx` (`0..4`) under the
+    /// current paraphony mode.
+    ///
+    /// Distribution of `N` active voices across the 4 oscillators (matching the Moog Matriarch manual):
+    /// - 1 voice (Mono, Duo, or Quad): all 4 oscillators track the single voice in unison.
+    /// - 2 voices (Duo or Quad): oscillators 1+2 track voice 0; oscillators 3+4 track voice 1.
+    /// - 3 voices (Quad): oscillators 1..3 track voices 0..2; oscillator 4 doubles the newest voice.
+    /// - 4 voices (Quad): oscillators 1..4 track voices 0..3 independently.
     #[inline]
     fn target_osc_pitch(&self, osc_idx: usize) -> (f32, f32) {
         let cap = self.effective_voice_count();
-        let voice_idx = match cap {
-            1 => 0,
-            2 => osc_idx / 2,
-            _ => osc_idx % cap,
+        let mut active = [0usize; MAX_VOICES];
+        let mut count = 0usize;
+        for (i, v) in self.voices[..cap].iter().enumerate() {
+            if v.note.is_some() {
+                active[count] = i;
+                count += 1;
+            }
+        }
+        if count == 0 {
+            return (self.last_key, 1.0);
+        }
+        let voice_idx = match count {
+            1 => active[0],
+            2 => active[osc_idx / 2],
+            3 => {
+                if osc_idx < 3 {
+                    active[osc_idx]
+                } else {
+                    *active[..3].iter().max_by_key(|&&idx| self.voices[idx].age).unwrap_or(&active[2])
+                }
+            }
+            _ => active[osc_idx % count],
         };
         let slot = &self.voices[voice_idx];
-        if slot.note.is_some() {
-            (slot.key + slot.tuning, slot.volume)
-        } else {
-            // Unassigned oscillator in Duo/Quad tracks the most recent note in unison.
-            (self.last_key, 1.0)
-        }
+        (slot.key + slot.tuning, slot.volume)
     }
 
     /// Renders a stereo audio block into `left` and `right`, calling `on_end` for notes that finished.
@@ -509,6 +541,7 @@ impl Engine {
         }
         level_sum += self.settings.noise_level;
         let cp3_drive = self.cal.cp3_base_drive + self.settings.cp3_drive * self.cal.cp3_drive_scale + (level_sum - 1.0).max(0.0) * 1.2;
+        let osc_targets = [self.target_osc_pitch(0), self.target_osc_pitch(1), self.target_osc_pitch(2), self.target_osc_pitch(3)];
 
         let mut block_peak = 0.0f32;
 
@@ -546,7 +579,7 @@ impl Engine {
             let mut mix = 0.0f32;
 
             for o in 0..4 {
-                let (target_key, note_vol) = self.target_osc_pitch(o);
+                let (target_key, note_vol) = osc_targets[o];
                 self.osc_pitch[o] += glide_k * (target_key - self.osc_pitch[o]);
 
                 let cfg = self.settings.osc[o];
@@ -780,5 +813,210 @@ mod tests {
         eng.render(&mut l, &mut r, |_| {});
         let peak = l.iter().fold(0.0f32, |m, &x| m.max(x.abs()));
         assert!(peak > 0.05, "VcaCvIn patch should drone without note-on (peak={peak})");
+    }
+
+    fn osc_targets(eng: &Engine) -> [f32; 4] {
+        [eng.target_osc_pitch(0).0, eng.target_osc_pitch(1).0, eng.target_osc_pitch(2).0, eng.target_osc_pitch(3).0]
+    }
+
+    /// Hann-windowed single-frequency DFT magnitude (used to verify only expected pitches sound).
+    fn dft_mag(samples: &[f32], sr: f32, freq_hz: f32) -> f32 {
+        let n = samples.len() as f64;
+        let mut re = 0.0f64;
+        let mut im = 0.0f64;
+        let w = core::f64::consts::TAU * f64::from(freq_hz) / f64::from(sr);
+        for (i, &x) in samples.iter().enumerate() {
+            let hann = 0.5 * (1.0 - (core::f64::consts::TAU * i as f64 / n).cos());
+            let phase = w * i as f64;
+            let xw = f64::from(x) * hann;
+            re += xw * phase.cos();
+            im -= xw * phase.sin();
+        }
+        (re * re + im * im).sqrt() as f32 / samples.len() as f32
+    }
+
+    #[test]
+    fn quad_single_note_after_chord_release_tail_assigns_all_oscs_to_new_note() {
+        extern crate std;
+        use crate::params::OscSettings;
+        use std::vec::Vec;
+
+        let sr = 48_000.0;
+        let mut osc = [OscSettings::default(); 4];
+        for o in &mut osc {
+            o.waveform = OscWaveform::Triangle;
+            o.level = 0.5;
+            o.tune_semitones = 0.0;
+        }
+        let s = Settings {
+            paraphony: ParaphonyMode::Quad,
+            glide_s: 0.0,
+            osc,
+            cutoff_hz: 12_000.0,
+            resonance_1: 0.0,
+            resonance_2: 0.0,
+            amp_attack_s: 0.001,
+            amp_release_s: 2.0,
+            filter_release_s: 2.0,
+            delay_mix: 0.0,
+            ..Settings::default()
+        };
+        let cal = Calibration { osc_drift_cents: [0.0; 4], ..Calibration::default() };
+        let mut eng = Engine::with_calibration(sr, s, cal);
+        let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+
+        // Play a 4-note chord (C4-E4-G4-B4).
+        let chord = [(1, 60), (2, 64), (3, 67), (4, 71)];
+        for &(id, key) in &chord {
+            eng.note_on(note(id, key), 0.8, |_| {});
+        }
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [60.0, 64.0, 67.0, 71.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 64.0, 67.0, 71.0]);
+
+        // Release all 4 keys; release tail must still ring with all 4 chord pitches.
+        for &(id, key) in &chord {
+            eng.note_off(note(id, key), 0.0);
+        }
+        let mut tail_ended = Vec::new();
+        eng.render(&mut l, &mut r, |n| tail_ended.push(n.id));
+        assert!(eng.amp_env.is_active(), "release tail should still be active");
+        assert!(tail_ended.is_empty(), "released notes should wait while tail rings");
+        assert_eq!(osc_targets(&eng), [60.0, 64.0, 67.0, 71.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 64.0, 67.0, 71.0]);
+
+        // Press a single new note (D4 = 62) before the release tail dies out.
+        let mut ended = Vec::new();
+        eng.note_on(note(5, 62), 0.8, |n| ended.push(n.id));
+        ended.sort_unstable();
+        assert_eq!(ended, [1, 2, 3, 4], "all 4 previous chord notes must end");
+        assert_eq!(osc_targets(&eng), [62.0, 62.0, 62.0, 62.0]);
+        assert_eq!(eng.osc_pitch, [62.0, 62.0, 62.0, 62.0]);
+
+        // Render enough audio (~170 ms) to verify only D4 sounds and zero old chord pitches remain.
+        let mut buf_l = std::vec![0.0f32; 8192];
+        let mut buf_r = std::vec![0.0f32; 8192];
+        eng.render(&mut buf_l, &mut buf_r, |_| {});
+        assert_eq!(eng.osc_pitch, [62.0, 62.0, 62.0, 62.0]);
+        assert_eq!(eng.sounding(), 1);
+
+        let analysis = &buf_l[1024..];
+        let d4_mag = dft_mag(analysis, sr, midi_to_hz(62.0));
+        assert!(d4_mag > 0.01, "new single note D4 should sound strongly (mag={d4_mag})");
+        for &old_key in &[60.0f32, 64.0, 67.0, 71.0] {
+            let old_mag = dft_mag(analysis, sr, midi_to_hz(old_key));
+            assert!(old_mag < d4_mag * 0.02, "old chord key {old_key} must not re-sound (old_mag={old_mag}, d4_mag={d4_mag})");
+        }
+
+        // Also verify re-pressing a key that was in the old chord (C4 = 60) after releasing a chord.
+        eng.note_off(note(5, 62), 0.0);
+        for &(id, key) in &[(10, 60), (11, 64), (12, 67), (13, 71)] {
+            eng.note_on(note(id, key), 0.8, |_| {});
+        }
+        eng.render(&mut l, &mut r, |_| {});
+        for &(id, key) in &[(10, 60), (11, 64), (12, 67), (13, 71)] {
+            eng.note_off(note(id, key), 0.0);
+        }
+        eng.render(&mut l, &mut r, |_| {});
+        assert!(eng.amp_env.is_active());
+        ended.clear();
+        eng.note_on(note(14, 60), 0.8, |n| ended.push(n.id));
+        ended.sort_unstable();
+        assert_eq!(ended, [10, 11, 12, 13]);
+        assert_eq!(osc_targets(&eng), [60.0, 60.0, 60.0, 60.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 60.0, 60.0, 60.0]);
+    }
+
+    #[test]
+    fn quad_single_note_after_chord_release_with_glide_converges_all_oscs() {
+        let sr = 48_000.0;
+        let s = Settings { paraphony: ParaphonyMode::Quad, glide_s: 0.05, amp_release_s: 2.0, delay_mix: 0.0, ..Settings::default() };
+        let mut eng = Engine::new(sr, s);
+        let (mut l, mut r) = ([0.0f32; 4096], [0.0f32; 4096]);
+
+        for (id, key) in [(1, 60), (2, 64), (3, 67), (4, 71)] {
+            eng.note_on(note(id, key), 0.8, |_| {});
+        }
+        for _ in 0..4 {
+            eng.render(&mut l, &mut r, |_| {});
+        }
+        for (id, key) in [(1, 60), (2, 64), (3, 67), (4, 71)] {
+            eng.note_off(note(id, key), 0.0);
+        }
+        eng.render(&mut l, &mut r, |_| {});
+        assert!(eng.amp_env.is_active());
+
+        eng.note_on(note(5, 62), 0.8, |_| {});
+        assert_eq!(osc_targets(&eng), [62.0, 62.0, 62.0, 62.0]);
+        for _ in 0..4 {
+            eng.render(&mut l, &mut r, |_| {});
+        }
+        for (o, &p) in eng.osc_pitch.iter().enumerate() {
+            assert!((p - 62.0).abs() < 0.01, "osc {o} should glide to 62.0, got {p}");
+        }
+    }
+
+    #[test]
+    fn duo_single_note_after_two_note_release_tail_assigns_all_oscs_to_new_note() {
+        extern crate std;
+        use std::vec::Vec;
+
+        let s = Settings { paraphony: ParaphonyMode::Duo, glide_s: 0.0, amp_release_s: 2.0, delay_mix: 0.0, ..Settings::default() };
+        let mut eng = Engine::new(48_000.0, s);
+        let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+
+        // 1 held note -> all 4 oscillators in unison.
+        eng.note_on(note(1, 60), 0.8, |_| {});
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [60.0, 60.0, 60.0, 60.0]);
+
+        // 2 held notes -> oscs 1+2 on 60, oscs 3+4 on 67.
+        eng.note_on(note(2, 67), 0.8, |_| {});
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [60.0, 60.0, 67.0, 67.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 60.0, 67.0, 67.0]);
+
+        // Release both -> release tail preserves both pitches.
+        eng.note_off(note(1, 60), 0.0);
+        eng.note_off(note(2, 67), 0.0);
+        eng.render(&mut l, &mut r, |_| {});
+        assert!(eng.amp_env.is_active());
+        assert_eq!(osc_targets(&eng), [60.0, 60.0, 67.0, 67.0]);
+
+        // Press 1 new note during release tail -> all 4 oscillators snap to 64.
+        let mut ended = Vec::new();
+        eng.note_on(note(3, 64), 0.8, |n| ended.push(n.id));
+        ended.sort_unstable();
+        assert_eq!(ended, [1, 2]);
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [64.0, 64.0, 64.0, 64.0]);
+        assert_eq!(eng.osc_pitch, [64.0, 64.0, 64.0, 64.0]);
+    }
+
+    #[test]
+    fn quad_chord_building_distributes_1_2_3_4_held_notes() {
+        let s = Settings { paraphony: ParaphonyMode::Quad, glide_s: 0.0, delay_mix: 0.0, ..Settings::default() };
+        let mut eng = Engine::new(48_000.0, s);
+        let (mut l, mut r) = ([0.0f32; 64], [0.0f32; 64]);
+
+        eng.note_on(note(1, 60), 0.8, |_| {});
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [60.0, 60.0, 60.0, 60.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 60.0, 60.0, 60.0]);
+
+        eng.note_on(note(2, 64), 0.8, |_| {});
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [60.0, 60.0, 64.0, 64.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 60.0, 64.0, 64.0]);
+
+        eng.note_on(note(3, 67), 0.8, |_| {});
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [60.0, 64.0, 67.0, 67.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 64.0, 67.0, 67.0]);
+
+        eng.note_on(note(4, 71), 0.8, |_| {});
+        eng.render(&mut l, &mut r, |_| {});
+        assert_eq!(osc_targets(&eng), [60.0, 64.0, 67.0, 71.0]);
+        assert_eq!(eng.osc_pitch, [60.0, 64.0, 67.0, 71.0]);
     }
 }
