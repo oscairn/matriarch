@@ -52,7 +52,7 @@ patch slots above keep their own levels and work beside the jacks.
 
 | Input | With no cable |
 |---|---|
-| Clock In | The arpeggiator's own clock (Rate, or the host's tempo) |
+| Clock In | The arpeggiator's and sequencer's own clock (Rate, or the host's tempo) |
 | HPF In | Noise |
 | Atten 1, 2, 3 In | 8 V, so the knob is a voltage |
 | Osc 2, 3, 4 Pitch | The pitch input before it |
@@ -76,6 +76,14 @@ A cable that runs back up the signal path is one sample late, so any feedback pa
 
 - **Arpeggiator**: Direction (Order, Fwd/Bwd with the end notes played twice, Random), 1 to 4 octaves, Hold, Step, Swing,
   Gate Length; off by default. With Clock on Host it takes the host's tempo, not its song position.
+- **Sequencer**: Mode picks the arpeggiator, the sequencer or recording. Up to 256 steps of up to four notes and a
+  velocity, played in the arpeggiator's directions with its clock, swing, gate length and output jacks. Play arms it and a
+  key starts it, in that key: the sequence's first note becomes the key played. Seq Length plays fewer steps than it has.
+- **Recording** (Mode on Rec): the first note or rest replaces the old sequence. Keys held together make one step, up to as
+  many as Paraphony has voices; in Mono a key played over another is tied to it. Rest and Tie add a step, Ratchet makes the
+  last one play its notes once more (up to 8 times), Clear empties the sequence.
+- **Tap Tempo** sets Arp Rate from the mean of the last two to four taps, and starts a new count after 3 seconds. It does
+  nothing while the clock is patched or follows the host's tempo.
 - **LFO Range** multiplies LFO Rate: 30 Hz as it reads, or up to 200 Hz or 1.3 kHz. **Shape Set** turns Triangle into a
   staircase stepped by the clock, Saw into a reverse saw and S&H into a smooth random.
 - **Mod Wheel**: `Adds Vibrato`, or `Scales Mods` as on the hardware, where the wheel scales the three LFO amounts.
@@ -94,7 +102,10 @@ defaults.
 - Extra jacks: HPF, the inverted envelopes, Spacing In, the VCA outputs, Ping-Pong In and separate Gate inputs.
 - Estimates, not measurements: the narrow pulse's width, linear FM depth and coupling, and the depth of the pulse width and
   delay inputs.
-- There is no step sequencer, Instrument In or tap tempo.
+- The sequencer holds one sequence (the hardware: 12), which each saved state keeps. It always transposes from the first
+  note, a key played while Hold keeps it going does not restart it, and Rec stops it: steps cannot be replaced while it runs.
+- Swing runs from 50 to 75 % (the hardware: 22 to 78 %).
+- There is no Instrument In.
 
 ## Hardware Calibration
 

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The arpeggiator and its clock, which also times the staircase LFO wave, the synced delay and the Clock output.
+//! The arpeggiator, the sequencer's playback and their clock, which also times the staircase LFO wave, the synced
+//! delay and the Clock output.
 
 use crate::engine::Note;
 use crate::params::ArpMode;
+use crate::seq::{Step, STEP_NOTES};
 use va_dsp::rng::xorshift;
 
 /// Keys an arpeggio holds; one more replaces the oldest.
@@ -38,8 +40,23 @@ pub struct ArpTick {
     pub clock: bool,
     /// The sounding step ends (before `step` starts).
     pub off: bool,
-    /// A step's key and velocity.
-    pub step: Option<(i16, f32)>,
+    pub step: Option<Hit>,
+}
+
+/// The notes a step starts: one of an arpeggio's, up to four of a sequence's.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hit {
+    keys: [i16; STEP_NOTES],
+    count: usize,
+    pub velocity: f32,
+    /// They go on from the notes that sound, with no new envelope.
+    pub tie: bool,
+}
+
+impl Hit {
+    pub fn keys(&self) -> &[i16] {
+        &self.keys[..self.count]
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -59,6 +76,14 @@ pub struct Arp {
     period: f32,
     since_step: f32,
     sounding: bool,
+    /// The step's notes, how many times they play in it, and how many times they have.
+    hit: Hit,
+    hits: u8,
+    played: u8,
+    /// The next step is tied to this one, so its notes sound to its end.
+    into_tie: bool,
+    /// The random direction's next sequence step, drawn a step early to know of its tie.
+    drawn: u32,
     rng: u32,
 }
 
@@ -76,6 +101,11 @@ impl Arp {
             period: 6_000.0,
             since_step: 1e9,
             sounding: false,
+            hit: Hit { keys: [0; STEP_NOTES], count: 0, velocity: 0.0, tie: false },
+            hits: 1,
+            played: 1,
+            into_tie: false,
+            drawn: 0,
             rng: 0x4152_5031,
         }
     }
@@ -114,11 +144,12 @@ impl Arp {
         self.len = kept;
     }
 
-    /// A key joins the pattern; the first after every key was let go starts a new one.
-    pub fn press(&mut self, note: Note, velocity: f32, on_end: &mut impl FnMut(Note)) {
+    /// A key joins the pattern; the first after every key was let go starts a new one. A sequence that Hold or the
+    /// pedal kept playing (`sequence`) goes on in the new key.
+    pub fn press(&mut self, note: Note, velocity: f32, sequence: bool, on_end: &mut impl FnMut(Note)) {
         if !self.any_down() {
+            self.restart |= !(sequence && self.len > 0);
             self.remove(|_| true, on_end);
-            self.restart = true;
         }
         self.remove(|k| k.key == note.key, on_end);
         if self.len == ARP_KEYS {
@@ -148,13 +179,27 @@ impl Arp {
     }
 
     /// The `n`th step's key: the pattern as played, then again an octave higher for each octave.
-    fn at(&self, n: usize, octaves: usize) -> Option<(i16, f32)> {
+    fn at(&self, n: usize, octaves: usize) -> Option<Hit> {
         let k = self.keys[n % self.len]?;
         let octave = (n / self.len).min(octaves) as i16;
-        Some(((k.key + 12 * octave).min(127), k.velocity))
+        Some(Hit { keys: [(k.key + 12 * octave).min(127), 0, 0, 0], count: 1, velocity: k.velocity, tie: false })
     }
 
-    pub fn tick(&mut self, c: &ArpControl) -> ArpTick {
+    /// A step's notes, moved so that the sequence's first note is the last key played.
+    fn transposed(&self, step: &Step, sequence: &[Step]) -> Hit {
+        let root = sequence.iter().find_map(|s| s.keys().first());
+        let key = self.keys[..self.len].iter().flatten().last();
+        let shift = key.zip(root).map_or(0, |(k, &r)| k.key - i16::from(r));
+        Hit {
+            keys: step.keys.map(|k| i16::from(k) + shift),
+            count: step.keys().len(),
+            velocity: f32::from(step.velocity) / 127.0,
+            tie: step.tie && self.sounding,
+        }
+    }
+
+    /// One sample. With `sequence` its steps play while a key is in the pattern, else the pattern's keys do.
+    pub fn tick(&mut self, c: &ArpControl, sequence: Option<&[Step]>) -> ArpTick {
         let mut t = ArpTick::default();
         self.since_step += 1.0;
         match c.clock_in {
@@ -189,24 +234,55 @@ impl Arp {
         }
         self.reset_was = c.reset;
 
-        let plays = c.running && self.len > 0;
-        if self.sounding && (!plays || t.clock || self.since_step >= c.gate * self.period) {
+        let steps = sequence.map_or(self.len * c.octaves, <[Step]>::len);
+        let plays = c.running && self.len > 0 && steps > 0;
+        let sub = self.period / f32::from(self.hits);
+        let again = plays && !t.clock && self.played < self.hits && self.since_step >= f32::from(self.played) * sub;
+        let mut tied = false;
+        if plays && t.clock {
+            let place = |count: usize| match c.mode {
+                // The last note of each way is the first of the way back, as the manual says.
+                ArpMode::ForwardBackward => {
+                    let n = count % (2 * steps);
+                    n.min(2 * steps - 1 - n)
+                }
+                _ => count % steps,
+            };
+            let mut n = place(self.count);
+            self.count = self.count.wrapping_add(1);
+            let mut next = place(self.count);
+            if c.mode == ArpMode::Random {
+                if sequence.is_some() {
+                    n = self.drawn as usize % steps;
+                }
+                self.drawn = xorshift(&mut self.rng);
+                next = self.drawn as usize % steps;
+                if sequence.is_none() {
+                    n = next;
+                }
+            }
+            (self.hits, self.played, self.into_tie) = (1, 1, false);
+            if let Some(sequence) = sequence {
+                let step = &sequence[n];
+                tied = step.tie && self.sounding;
+                self.hits = step.ratchet;
+                self.into_tie = sequence[next].tie;
+                self.hit = self.transposed(step, sequence);
+            } else {
+                self.hit = self.at(n, c.octaves).unwrap_or_default();
+            }
+        }
+        let gate_ends = |a: &Self| !(a.into_tie && a.played == a.hits) && a.since_step >= (f32::from(a.played - 1) + c.gate) * sub;
+        if self.sounding && (!plays || again || if t.clock { !tied } else { gate_ends(self) }) {
             self.sounding = false;
             t.off = true;
         }
-        if plays && t.clock {
-            let steps = self.len * c.octaves;
-            let n = match c.mode {
-                ArpMode::Order => self.count % steps,
-                // The last note of each way is the first of the way back, as the manual says.
-                ArpMode::ForwardBackward => {
-                    let n = self.count % (2 * steps);
-                    n.min(2 * steps - 1 - n)
-                }
-                ArpMode::Random => xorshift(&mut self.rng) as usize % steps,
-            };
-            self.count = self.count.wrapping_add(1);
-            t.step = self.at(n, c.octaves);
+        if again {
+            self.played += 1;
+            self.hit.tie = false;
+        }
+        if plays && (t.clock || again) && self.hit.count > 0 {
+            t.step = Some(self.hit);
             self.sounding = true;
         }
         t
@@ -238,14 +314,14 @@ mod tests {
     fn arp(keys: &[i16]) -> Arp {
         let mut a = Arp::new();
         for &k in keys {
-            a.press(note(k), 0.8, &mut |_| {});
+            a.press(note(k), 0.8, false, &mut |_| {});
         }
         a
     }
 
     /// Each step's sample and key.
     fn steps(a: &mut Arp, c: &ArpControl, samples: usize) -> Vec<(usize, i16)> {
-        (0..samples).filter_map(|i| a.tick(c).step.map(|(k, _)| (i, k))).collect()
+        (0..samples).filter_map(|i| a.tick(c, None).step.map(|h| (i, h.keys()[0]))).collect()
     }
 
     fn keys(a: &mut Arp, c: &ArpControl, n: usize) -> Vec<i16> {
@@ -273,7 +349,7 @@ mod tests {
         let mut a = arp(&[60]);
         let (mut on, mut off) = (Vec::new(), Vec::new());
         for i in 0..400i32 {
-            let t = a.tick(&c);
+            let t = a.tick(&c, None);
             if t.step.is_some() {
                 on.push(i);
             }
@@ -292,12 +368,12 @@ mod tests {
         let mut ended = Vec::new();
         let mut a = arp(&[60, 64]);
         a.release(note(60), true, &mut |n| ended.push(n.key));
-        a.press(note(67), 0.8, &mut |_| {});
+        a.press(note(67), 0.8, false, &mut |_| {});
         assert_eq!(keys(&mut a, &control(), 3), [60, 64, 67], "a key still down: the new one is added");
         a.release(Note::NONE, true, &mut |n| ended.push(n.key));
         assert_eq!(ended, [60, 64, 67], "the host hears of each once");
         assert!(!a.any_down() && !a.is_empty());
-        a.press(note(72), 0.8, &mut |_| {});
+        a.press(note(72), 0.8, false, &mut |_| {});
         assert_eq!(keys(&mut a, &control(), 2), [72, 72], "every key was up: a new pattern");
         a.release(note(72), false, &mut |_| {});
         assert!(a.is_empty());
@@ -308,7 +384,7 @@ mod tests {
     fn more_keys_than_fit_replace_the_oldest() {
         let mut a = arp(&(40..56).collect::<Vec<_>>());
         let mut ended = Vec::new();
-        a.press(note(80), 0.8, &mut |n| ended.push(n.key));
+        a.press(note(80), 0.8, false, &mut |n| ended.push(n.key));
         assert_eq!((ended, a.len), (std::vec![40], ARP_KEYS));
     }
 
@@ -318,12 +394,112 @@ mod tests {
         let mut played = Vec::new();
         for i in 0..700 {
             let c = ArpControl { clock_in: Some(i % 70 < 10), reset: (200..220).contains(&i), ..control() };
-            if let Some((k, _)) = a.tick(&c).step {
-                played.push((i, k));
+            if let Some(h) = a.tick(&c, None).step {
+                played.push((i, h.keys()[0]));
             }
         }
         assert_eq!(played[..5], [(0, 60), (70, 64), (140, 67), (210, 60), (280, 64)]);
         let mut a = arp(&[60, 64, 67]);
         assert_eq!(keys(&mut a, &ArpControl { reset: true, ..control() }, 3), [60; 3]);
+    }
+    /// Notes, tie and ratchet of each step.
+    fn sequence(steps: &[(&[u8], bool, u8)]) -> Vec<Step> {
+        let step = |&(notes, tie, ratchet): &(&[u8], bool, u8)| {
+            let mut s = Step { count: notes.len() as u8, velocity: 100, tie, ratchet, ..Step::REST };
+            s.keys[..notes.len()].copy_from_slice(notes);
+            s
+        };
+        steps.iter().map(step).collect()
+    }
+
+    /// A note-on's sample, keys and tie.
+    type On = (i32, Vec<i16>, bool);
+
+    /// Each note-on, and each note-off's sample.
+    fn play(a: &mut Arp, c: &ArpControl, seq: &[Step], samples: i32) -> (Vec<On>, Vec<i32>) {
+        let (mut on, mut off) = (Vec::new(), Vec::new());
+        for i in 0..samples {
+            let t = a.tick(c, Some(seq));
+            if t.off {
+                off.push(i);
+            }
+            if let Some(h) = t.step {
+                on.push((i, h.keys().to_vec(), h.tie));
+            }
+        }
+        (on, off)
+    }
+
+    fn near(got: &[i32], want: &[i32]) {
+        assert!(got.len() == want.len() && got.iter().zip(want).all(|(g, w)| (g - w).abs() <= 2), "{got:?}, {want:?} wanted");
+    }
+
+    #[test]
+    fn a_sequence_plays_chords_rests_ties_and_ratchets() {
+        let seq = sequence(&[(&[60, 64, 67, 71], false, 1), (&[], true, 1), (&[], false, 1), (&[62], false, 4), (&[65], true, 1)]);
+        let (on, off) = play(&mut arp(&[60]), &control(), &seq, 490);
+        near(&on.iter().map(|o| o.0).collect::<Vec<_>>(), &[0, 300, 325, 350, 375, 400]);
+        assert_eq!(on[0].1, [60, 64, 67, 71]);
+        assert!(on[1..5].iter().all(|o| o.1 == [62] && !o.2));
+        assert_eq!((&on[5].1, on[5].2), (&std::vec![65], true), "tied notes come with no gap");
+        // The chord sounds through the tie; the last ratchet through to the note tied to it.
+        near(&off, &[150, 312, 337, 362, 450]);
+        // With the gate all the way open each ratchet still ends before the next.
+        let (on, off) = play(&mut arp(&[60]), &ArpControl { gate: 1.0, ..control() }, &sequence(&[(&[60], false, 4)]), 190);
+        near(&on.iter().map(|o| o.0).collect::<Vec<_>>(), &[0, 25, 50, 75, 100, 125, 150, 175]);
+        near(&off, &[25, 50, 75, 100, 125, 150, 175]);
+        // Swing moves the second step, and its ratchets with it.
+        let (on, _) = play(&mut arp(&[60]), &ArpControl { swing: 1.5, ..control() }, &sequence(&[(&[60], false, 2)]), 199);
+        near(&on.iter().map(|o| o.0).collect::<Vec<_>>(), &[0, 75, 150, 175]);
+    }
+
+    #[test]
+    fn a_tie_with_nothing_before_it_holds_nothing() {
+        let (on, off) = play(&mut arp(&[60]), &control(), &sequence(&[(&[], false, 1), (&[], true, 1), (&[60], true, 1)]), 290);
+        assert_eq!((on.len(), on[0].2), (1, false), "a new envelope");
+        near(&off, &[250]);
+        assert_eq!(play(&mut arp(&[60]), &control(), &[], 500), (std::vec![], std::vec![]), "an empty sequence is silent");
+        assert_eq!(play(&mut Arp::new(), &control(), &sequence(&[(&[60], false, 1)]), 500), (std::vec![], std::vec![]), "no key, no sequence");
+    }
+
+    #[test]
+    fn sequence_directions() {
+        let seq = sequence(&[(&[60], false, 1), (&[64], false, 1), (&[67], false, 1)]);
+        let keys = |mode, octaves, n| -> Vec<i16> {
+            let c = ArpControl { mode, octaves, ..control() };
+            play(&mut arp(&[60]), &c, &seq, n * 100 - 50).0.iter().map(|o| o.1[0]).collect()
+        };
+        assert_eq!(keys(ArpMode::Order, 3, 7), [60, 64, 67, 60, 64, 67, 60], "the octaves are the arpeggiator's");
+        assert_eq!(keys(ArpMode::ForwardBackward, 1, 8), [60, 64, 67, 67, 64, 60, 60, 64]);
+        let random = keys(ArpMode::Random, 1, 200);
+        for k in [60, 64, 67] {
+            assert!((40..100).contains(&random.iter().filter(|&&r| r == k).count()), "{k}: {random:?}");
+        }
+        assert_ne!(random[..9], keys(ArpMode::Order, 1, 9));
+        // A tie holds the step drawn before it, whichever that is.
+        let tied = sequence(&[(&[60], false, 1), (&[], true, 1)]);
+        let c = ArpControl { mode: ArpMode::Random, ..control() };
+        let (_, off) = play(&mut arp(&[60]), &c, &tied, 20_000);
+        assert!(off.iter().all(|i| (48..=52).contains(&(i % 100))), "a note ended at a tie: {off:?}");
+        assert!(off.windows(2).any(|w| w[1] - w[0] > 150), "no step was held");
+    }
+
+    #[test]
+    fn a_sequence_moves_to_the_last_key_while_it_plays() {
+        let seq = sequence(&[(&[], false, 1), (&[60, 64], false, 1), (&[67], false, 1)]);
+        let mut a = arp(&[60]);
+        let next = |a: &mut Arp| play(a, &control(), &seq, 100).0.into_iter().map(|o| o.1).collect::<Vec<_>>();
+        assert_eq!((next(&mut a), next(&mut a)), (std::vec![], std::vec![std::vec![60, 64]]), "its first note is the key");
+        a.press(note(65), 0.8, true, &mut |_| {});
+        assert_eq!(next(&mut a), [[72]]);
+        a.release(note(65), false, &mut |_| {});
+        next(&mut a);
+        assert_eq!(next(&mut a), [[60, 64]], "the key still down has it back");
+        a.release(note(60), true, &mut |_| {});
+        a.press(note(48), 0.8, true, &mut |_| {});
+        assert_eq!(next(&mut a), [[55]], "held, it goes on from where it is");
+        a.release(note(48), false, &mut |_| {});
+        a.press(note(62), 0.8, true, &mut |_| {});
+        assert_eq!((next(&mut a), next(&mut a)), (std::vec![], std::vec![std::vec![62, 66]]), "stopped, it starts over");
     }
 }

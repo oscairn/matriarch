@@ -3,6 +3,7 @@
 
 use crate::jacks::{Cables, JackIn, JackOut};
 use crate::patchbay::{PatchCord, MAX_PATCH_CORDS};
+use crate::seq::SEQ_STEPS;
 use va_dsp::math::F32;
 
 /// Paraphonic voice allocation mode (matching Matriarch's 1 / 2 / 4 voice paraphony).
@@ -214,6 +215,30 @@ impl ArpMode {
     }
 }
 
+/// The arpeggiator module's Mode switch.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ArpSource {
+    #[default]
+    Arp = 0,
+    Seq = 1,
+    /// The sequencer stops, and the keyboard records into it.
+    Rec = 2,
+}
+
+impl ArpSource {
+    pub const NAMES: [&'static str; 3] = ["Arp", "Seq", "Rec"];
+
+    #[inline]
+    pub fn from_value(v: f32) -> Self {
+        match (v + 0.5) as i32 {
+            0 => Self::Arp,
+            1 => Self::Seq,
+            _ => Self::Rec,
+        }
+    }
+}
+
 /// What opens the two VCAs.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -315,6 +340,9 @@ pub struct Panel {
     pub arp_swing: f32,
     /// How much of a step sounds (`0.05..=1.0`).
     pub arp_gate: f32,
+    pub arp_source: ArpSource,
+    /// The most steps of the sequence that play (`1..=256`).
+    pub seq_length: u16,
 
     // Modulation
     /// In [`LFO_RANGES`].
@@ -364,6 +392,8 @@ impl Default for Panel {
             arp_division: 6,
             arp_swing: 50.0,
             arp_gate: 0.5,
+            arp_source: ArpSource::Arp,
+            seq_length: SEQ_STEPS as u16,
             lfo_range: 0,
             lfo_second_set: false,
             lfo_pitch_assign: PitchAssign::All,

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Core `#![no_std]` DSP engine for Oscairn Matriarch.
 
-use crate::arp::{Arp, ArpControl, ARP_KEYS};
+use crate::arp::{Arp, ArpControl, Hit, ARP_KEYS};
 use crate::calibration::Calibration;
 use crate::delay::BbdDelay;
 use crate::jacks::{attenuate, JackIn, JackOut, Routing, Volts};
 use crate::params::{
-    FilterRouting, LfoShape, OscWaveform, Panel, PitchAssign, Settings, TrigMode, VcaMode, ARP_DIVISIONS, HPF_SWEEP, LFO_MAX_HZ, LFO_RANGES, UTIL_LFO_MAX_HZ,
-    UTIL_LFO_SWEEP,
+    ArpSource, FilterRouting, LfoShape, OscWaveform, Panel, PitchAssign, Settings, TrigMode, VcaMode, ARP_DIVISIONS, HPF_SWEEP, LFO_MAX_HZ, LFO_RANGES,
+    UTIL_LFO_MAX_HZ, UTIL_LFO_SWEEP,
 };
 use crate::patchbay::{PatchDest, PatchSignals, Patchbay};
+use crate::seq::{Sequencer, TapTempo};
 use va_dsp::env::{Adsr, EnvStage};
 use va_dsp::filter::{LadderFilter, LadderMode, OnePole};
 use va_dsp::lfo::Lfo;
@@ -328,6 +329,8 @@ pub struct Engine {
     out_peak: f32,
 
     modular: Modular,
+    seq: Sequencer,
+    tap: TapTempo,
 }
 
 impl Engine {
@@ -377,6 +380,8 @@ impl Engine {
             last_noise_out: 0.0,
             out_peak: 0.0,
             modular: Modular::new(&settings),
+            seq: Sequencer::default(),
+            tap: TapTempo::default(),
         };
         engine.apply_settings();
         engine
@@ -409,6 +414,9 @@ impl Engine {
         if settings.panel.cables != self.settings.panel.cables {
             self.modular.routing = Routing::new(settings.panel.cables);
         }
+        if settings.panel.arp_source == ArpSource::Rec && !self.recording() {
+            self.seq.arm();
+        }
         self.settings = settings;
         self.patchbay.set_cords(settings.patch_cords);
         self.apply_settings();
@@ -432,6 +440,7 @@ impl Engine {
 
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
         self.sr = sample_rate.max(8_000.0);
+        self.tap = TapTempo::default();
         for osc in &mut self.oscs {
             osc.set_sample_rate(self.sr);
         }
@@ -504,13 +513,68 @@ impl Engine {
                 self.filter2.set_mode(LadderMode::Lp24);
             }
         }
-        if !self.modular.routing.patched(JackIn::ArpPlay) {
-            self.run_arp(self.settings.panel.arp_on);
-        }
+        let on = if self.modular.routing.patched(JackIn::ArpPlay) { self.modular.arp_running } else { self.settings.panel.arp_on };
+        self.run_arp(on);
         self.drop_kept_keys();
     }
 
+    fn recording(&self) -> bool {
+        self.settings.panel.arp_source == ArpSource::Rec
+    }
+
+    pub fn sequencer(&self) -> &Sequencer {
+        &self.seq
+    }
+
+    pub fn set_sequencer(&mut self, seq: Sequencer) {
+        self.seq = seq;
+    }
+
+    /// The Rest button: enters a rest while recording.
+    pub fn record_rest(&mut self) {
+        if self.recording() {
+            self.seq.rest();
+        }
+    }
+
+    /// The Tie button: enters a step that holds the last one, while recording.
+    pub fn record_tie(&mut self) {
+        if self.recording() {
+            self.seq.tie();
+        }
+    }
+
+    /// The Ratchet button: the last step entered plays once more in its time, while recording.
+    pub fn record_ratchet(&mut self) {
+        if self.recording() {
+            self.seq.ratchet();
+        }
+    }
+
+    /// Empties the sequence, while recording.
+    pub fn clear_sequence(&mut self) {
+        if self.recording() {
+            self.seq.clear();
+        }
+    }
+
+    /// The Tap button: from the second tap on, the tempo in BPM for [`Panel::arp_bpm`](crate::Panel). An external clock
+    /// takes its place.
+    pub fn tap_tempo(&mut self) -> Option<f32> {
+        if self.modular.routing.patched(JackIn::ArpClock) {
+            return None;
+        }
+        self.tap.tap(self.sr)
+    }
+
+    /// Whether it counts the time to another tap, and so needs [`Engine::render`] even while quiet.
+    pub fn tapping(&self) -> bool {
+        self.tap.waiting()
+    }
+
+    /// Recording stops it.
     fn run_arp(&mut self, running: bool) {
+        let running = running && !self.recording();
         if self.modular.arp_running && !running {
             self.modular.arp.drop_kept();
             self.end_own_notes();
@@ -575,6 +639,8 @@ impl Engine {
         self.last_noise_out = 0.0;
         self.out_peak = 0.0;
         self.modular = Modular::new(&self.settings);
+        self.seq.release(-1);
+        self.tap = TapTempo::default();
         self.run_arp(self.settings.panel.arp_on);
     }
 
@@ -589,8 +655,12 @@ impl Engine {
         self.modular.kb_key = f32::from(note.key);
         self.modular.kb_velocity = velocity;
         if self.modular.arp_running {
-            self.modular.arp.press(note, velocity, &mut on_end);
+            let sequence = self.settings.panel.arp_source == ArpSource::Seq;
+            self.modular.arp.press(note, velocity, sequence, &mut on_end);
         } else {
+            if self.recording() {
+                self.seq.press(note.key, velocity, self.settings.paraphony.voice_count());
+            }
             self.start(note, velocity, on_end);
         }
     }
@@ -598,7 +668,6 @@ impl Engine {
     /// Gives a note its voice: the keyboard's, or the arpeggiator's.
     fn start(&mut self, note: Note, vel: f32, on_end: impl FnMut(Note)) {
         let mut on_end = of_host(on_end);
-        let cap = self.effective_voice_count();
         let was_gated = self.any_gated();
 
         // Starting a new phrase from 0 held/sustained keys (even while a release tail is still
@@ -613,6 +682,36 @@ impl Engine {
             }
         }
 
+        self.place(note, vel, on_end);
+
+        // If no previous note was playing and glide is off, snap oscillator pitches immediately.
+        if !was_gated && self.settings.glide_s <= 1e-4 {
+            self.osc_pitch = [f32::from(note.key); 4];
+        }
+
+        if !was_gated || self.settings.trig_mode == TrigMode::Multi {
+            self.gate_envs(true);
+        }
+    }
+
+    /// The arpeggiator's or sequencer's notes. Tied ones take the place of its last without a new envelope.
+    fn start_own(&mut self, hit: &Hit, on_end: &mut impl FnMut(Note)) {
+        if hit.tie {
+            for v in self.voices.iter_mut().filter(|v| v.note.is_some_and(Note::is_own)) {
+                *v = VoiceSlot::default();
+            }
+        }
+        for &key in hit.keys() {
+            if hit.tie {
+                self.place(Note::own(key), hit.velocity, of_host(&mut *on_end));
+            } else {
+                self.start(Note::own(key), hit.velocity, &mut *on_end);
+            }
+        }
+    }
+
+    fn place(&mut self, note: Note, vel: f32, mut on_end: impl FnMut(Note)) {
+        let cap = self.effective_voice_count();
         // Choose slot: reuse same key if already active, else first free slot, else steal oldest.
         let slot_idx = if let Some(i) = (0..cap).find(|&i| self.voices[i].note.is_some_and(|n| n.key == note.key)) {
             i
@@ -632,18 +731,10 @@ impl Engine {
             VoiceSlot { note: Some(note), held: true, sustained: false, pending_end: false, key: key_f, tuning: 0.0, volume: 1.0, age: self.note_counter };
         self.last_key = key_f;
         self.last_velocity = vel;
-
-        // If no previous note was playing and glide is off, snap oscillator pitches immediately.
-        if !was_gated && self.settings.glide_s <= 1e-4 {
-            self.osc_pitch = [key_f; 4];
-        }
-
-        if !was_gated || self.settings.trig_mode == TrigMode::Multi {
-            self.gate_envs(true);
-        }
     }
 
     pub fn note_off(&mut self, filter: Note, _velocity: f32) {
+        self.seq.release(filter.key);
         self.release_arp(filter, self.settings.panel.arp_hold || self.sustain_pedal);
         for v in &mut self.voices {
             if v.held && v.note.is_some_and(|n| n.matches(filter)) {
@@ -671,6 +762,7 @@ impl Engine {
     }
 
     pub fn choke(&mut self, filter: Note) {
+        self.seq.release(filter.key);
         if !self.modular.arp.is_empty() {
             self.release_arp(filter, false);
             self.modular.arp.drop_kept();
@@ -806,7 +898,7 @@ impl Engine {
         let beat = p.arp_bpm / (60.0 * self.sr) * volts_to_ratio(m.cv(JackIn::ArpRate));
         let division = ARP_DIVISIONS[usize::from(p.arp_division).min(ARP_DIVISIONS.len() - 1)].1;
         let control = ArpControl {
-            running,
+            running: running && p.arp_source != ArpSource::Rec,
             steps: beat / division,
             swing: p.arp_swing * (1.0 / 50.0),
             gate: p.arp_gate,
@@ -815,7 +907,11 @@ impl Engine {
             clock_in: m.routing.patched(JackIn::ArpClock).then(|| m.cv(JackIn::ArpClock) > CLOCK_V),
             reset: m.cv(JackIn::ArpReset) > LFO_SYNC_V,
         };
-        let tick = m.arp.tick(&control);
+        let sequence = (p.arp_source == ArpSource::Seq).then(|| {
+            let steps = self.seq.sequence.steps();
+            &steps[..steps.len().min(usize::from(p.seq_length.max(1)))]
+        });
+        let tick = m.arp.tick(&control, sequence);
         m.volts.set(JackOut::Clock, if m.arp.clock_high() { 2.0 * GATE_V } else { 0.0 });
         if tick.clock {
             // The staircase takes the triangle as the clock rises.
@@ -837,11 +933,11 @@ impl Engine {
             self.end_own_notes();
             self.modular.volts.set(JackOut::ArpGate, 0.0);
         }
-        if let Some((key, velocity)) = tick.step {
-            self.start(Note::own(key), velocity, &mut *on_end);
+        if let Some(hit) = tick.step {
+            self.start_own(&hit, on_end);
             let v = &mut self.modular.volts;
-            v.set(JackOut::ArpCv, ((f32::from(key) - 60.0) / 12.0).clamp(-5.0, 5.0));
-            v.set(JackOut::ArpVel, velocity * GATE_V);
+            v.set(JackOut::ArpCv, ((self.last_key - 60.0) / 12.0).clamp(-5.0, 5.0));
+            v.set(JackOut::ArpVel, hit.velocity * GATE_V);
             v.set(JackOut::ArpGate, GATE_V);
         }
         tick.off || tick.step.is_some()
@@ -1010,6 +1106,7 @@ impl Engine {
     /// Renders a stereo audio block into `left` and `right`, calling `on_end` for notes that finished.
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32], on_end: impl FnMut(Note)) {
         let mut on_end = of_host(on_end);
+        self.tap.advance(left.len().min(right.len()), self.sr);
         self.report_shed(&mut on_end);
         // With the later controls at their defaults the loop has none of their code.
         if self.settings.panel == Panel::default() && self.modular.arp.is_empty() {
@@ -1337,6 +1434,7 @@ mod tests {
     use super::*;
     use crate::params::ParaphonyMode;
     use crate::patchbay::{PatchCord, PatchSource};
+    use crate::seq::Step;
 
     fn note(id: i32, key: i16) -> Note {
         Note { id, port: 0, channel: 0, key }
@@ -1804,6 +1902,117 @@ mod tests {
         let x = listen(s, JackOut::AmpEnv, 48_000);
         let starts = x.windows(2).filter(|w| w[0] == 0.0 && w[1] > 0.0).count();
         assert!((7..=8).contains(&starts), "8 sixteenths in a second at 120 BPM: {starts}");
+    }
+
+    fn sequencer(arp_source: ArpSource, arp_on: bool) -> Settings {
+        Settings { amp_release_s: 0.005, panel: Panel { arp_source, arp_on, ..Panel::default() }, ..dry() }
+    }
+
+    #[test]
+    fn a_recorded_sequence_plays() {
+        let mut eng = Engine::new(48_000.0, sequencer(ArpSource::Rec, true));
+        for key in [60, 64, 67, 71] {
+            eng.note_on(note(1, key), 1.0, |_| {});
+        }
+        render(&mut eng, 64);
+        assert!(eng.amp_env.is_active() && !eng.modular.arp_running, "the keys sound as they are recorded, and nothing plays");
+        eng.note_off(Note::NONE, 0.0);
+        eng.record_tie();
+        eng.record_rest();
+        eng.note_on(note(1, 62), 0.5, |_| {});
+        eng.record_ratchet();
+        eng.note_off(Note::NONE, 0.0);
+        render(&mut eng, 48_000);
+
+        eng.set(sequencer(ArpSource::Seq, true));
+        for press in [Engine::record_rest, Engine::record_tie, Engine::record_ratchet, Engine::clear_sequence] {
+            press(&mut eng);
+        }
+        assert_eq!(eng.sequencer().sequence.steps().len(), 4, "out of Rec the buttons do nothing");
+        render(&mut eng, 192_000);
+        assert!(eng.quiet(), "it waits for a key");
+        eng.note_on(note(9, 72), 0.8, |_| {});
+        let own = |eng: &Engine| -> std::vec::Vec<i16> { eng.voices.iter().filter(|v| v.held).filter_map(|v| v.note).map(|n| n.key).collect() };
+        let volts = |eng: &Engine| [JackOut::ArpCv, JackOut::ArpVel, JackOut::ArpGate, JackOut::KbCv].map(|j| eng.modular.volts.get(j));
+        // A sixteenth is 6000 samples; look at 1000 and 5000 into each.
+        let mut seen = std::vec::Vec::new();
+        for _ in 0..4 {
+            render(&mut eng, 1_000);
+            seen.push((own(&eng), volts(&eng)));
+            render(&mut eng, 4_000);
+            seen.push((own(&eng), volts(&eng)));
+            render(&mut eng, 1_000);
+        }
+        let chord = std::vec![72, 76, 79, 83];
+        assert_eq!([&seen[0].0, &seen[1].0, &seen[2].0], [&chord; 3], "through the first step and into the tie");
+        assert_eq!(seen[0].1, [23.0 / 12.0, 5.0, 5.0, 1.0]);
+        for i in [3, 4, 5] {
+            assert_eq!((seen[i].0.len(), seen[i].1[2]), (0, 0.0), "the tie's end and the rest");
+        }
+        assert_eq!((&seen[6].0, seen[6].1[0], seen[6].1[2]), (&std::vec![74], 14.0 / 12.0, 5.0));
+        assert!((seen[6].1[1] - 2.5).abs() < 0.02, "{}", seen[6].1[1]);
+        eng.note_off(Note::NONE, 0.0);
+        render(&mut eng, 192_000);
+        assert!(eng.quiet());
+
+        // A shorter length leaves the later steps out; Rec again stops the playing.
+        let mut s = sequencer(ArpSource::Seq, true);
+        s.panel.seq_length = 1;
+        eng.set(s);
+        eng.note_on(note(9, 60), 0.8, |_| {});
+        render(&mut eng, 6_000 * 3 + 1_000);
+        assert_eq!(own(&eng), [60, 64, 67, 71]);
+        eng.set(sequencer(ArpSource::Rec, true));
+        assert!(own(&eng).is_empty());
+        eng.reset();
+        assert_eq!(eng.sequencer().sequence.steps().len(), 4, "a reset keeps the sequence");
+        eng.clear_sequence();
+        assert!(eng.sequencer().sequence.steps().is_empty());
+    }
+
+    #[test]
+    fn ties_keep_the_envelope_and_ratchets_start_it_again() {
+        // How often the amp envelope starts in the step after a first note, in both trigger modes.
+        for trig_mode in [TrigMode::Single, TrigMode::Multi] {
+            let starts = |second: Step| {
+                let mut s = Settings { trig_mode, amp_attack_s: 0.001, amp_decay_s: 0.02, amp_sustain: 0.2, ..sequencer(ArpSource::Seq, true) };
+                s.panel.arp_gate = 0.9;
+                let mut eng = Engine::new(48_000.0, s);
+                let mut sequence = crate::Sequence::new();
+                assert!(sequence.push(Step { keys: [60, 0, 0, 0], count: 1, velocity: 100, ..Step::REST }) && sequence.push(second));
+                eng.set_sequencer(Sequencer::new(sequence));
+                eng.note_on(note(1, 60), 0.8, |_| {});
+                render(&mut eng, 5_990);
+                let (mut n, mut was) = (0, false);
+                for _ in 0..5_900 {
+                    render(&mut eng, 1);
+                    let attack = eng.amp_env.stage() == EnvStage::Attack;
+                    n += usize::from(attack && !was);
+                    was = attack;
+                }
+                (n, eng.osc_pitch)
+            };
+            let note = Step { keys: [67, 0, 0, 0], count: 1, velocity: 100, ..Step::REST };
+            assert_eq!(starts(note), (1, [67.0; 4]));
+            assert_eq!(starts(Step::TIE), (0, [60.0; 4]));
+            assert_eq!(starts(Step { tie: true, ..note }), (0, [67.0; 4]), "legato");
+            assert_eq!(starts(Step { ratchet: 4, ..note }), (4, [67.0; 4]));
+        }
+    }
+
+    #[test]
+    fn taps_give_a_tempo_until_a_clock_is_patched() {
+        let mut eng = Engine::new(48_000.0, Settings::default());
+        assert_eq!(eng.tap_tempo(), None);
+        render(&mut eng, 30_000);
+        assert!(eng.quiet() && eng.tapping());
+        assert_eq!(eng.tap_tempo(), Some(96.0));
+        render(&mut eng, 144_001);
+        assert!(!eng.tapping());
+        eng.set(Settings { panel: cabled(&[(JackOut::UtilSquare, JackIn::ArpClock)]), ..Settings::default() });
+        eng.tap_tempo();
+        render(&mut eng, 30_000);
+        assert_eq!(eng.tap_tempo(), None);
     }
 
     #[test]

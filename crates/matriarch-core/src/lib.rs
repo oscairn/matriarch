@@ -15,10 +15,14 @@ pub mod engine;
 pub mod jacks;
 pub mod params;
 pub mod patchbay;
+pub mod seq;
 
 pub use calibration::Calibration;
 pub use delay::BbdDelay;
 pub use engine::{Engine, Note, MAX_VOICES};
 pub use jacks::{JackIn, JackOut};
-pub use params::{ArpMode, FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, Panel, ParaphonyMode, PitchAssign, Settings, TrigMode, VcaMode};
+pub use params::{
+    ArpMode, ArpSource, FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, Panel, ParaphonyMode, PitchAssign, Settings, TrigMode, VcaMode,
+};
 pub use patchbay::{PatchCord, PatchDest, PatchSignals, PatchSource, Patchbay, MAX_PATCH_CORDS};
+pub use seq::{Sequence, Sequencer, Step};
