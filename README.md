@@ -11,8 +11,9 @@ Semi-modular 4-voice paraphonic analog synthesizer plugin (`org.oscairn.matriarc
   - **Dual Exponential ADSR Envelopes** (Filter EG & Amp EG) with Single-Trig (legato) and Multi-Trig paraphonic gating, plus a **Modulation LFO** (`Triangle`, `Saw`, `Square`, `Sine`, `Sample & Hold`).
   - **Stereo Analog BBD Delay** with Time, Spacing, Feedback, Mix, Stereo / Ping-Pong routing, bucket-brigade LP damping, feedback soft saturation, and subtle analog clock modulation.
   - **Normalled Semi-Modular Patchbay** (`Patchbay`, fixed 16-cord capacity, zero allocations) where patching a cord into a destination cleanly overrides its normalled internal route.
+  - **Panel jacks** (`jacks`): the 61 input jacks each take any of 42 outputs or a dead patch, with the hardware's normals, plus the Utilities (high-pass filter, three attenuators, two mults, second LFO), VCA modes and an **arpeggiator** with clock, swing and hold (`arp`). [docs/overview.md](docs/overview.md) lists them all.
   - **Hardware Calibration (`Calibration`)**: structured analog curve parameters ready to drop in measurements from a physical Moog Matriarch.
-- **`crates/matriarch-clap`** (`oscairn-matriarch`): CLAP instrument plugin built on `oscairn-plugin`, with `oscairn.voice-budget`, pitch bend, mod wheel, sustain pedal, deterministic state save/load, `Layouts/matriarch.json`, and `tools/release/init_library.py`.
+- **`crates/matriarch-clap`** (`oscairn-matriarch`): CLAP instrument plugin built on `oscairn-plugin`, with `oscairn.voice-budget`, pitch bend, mod wheel, aftertouch, sustain and expression pedals, deterministic state save/load, `Layouts/matriarch.json` (a page for each section of the panel, its jacks inline), and `tools/release/init_library.py`.
 
 ## Build & Test
 

@@ -154,6 +154,8 @@ impl PatchSignals {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Patchbay {
     cords: [PatchCord; MAX_PATCH_CORDS],
+    /// One bit per [`PatchDest`] with an active cord.
+    patched: u16,
 }
 
 impl Default for Patchbay {
@@ -164,11 +166,22 @@ impl Default for Patchbay {
 
 impl Patchbay {
     pub const fn new() -> Self {
-        Self { cords: [PatchCord::EMPTY; MAX_PATCH_CORDS] }
+        Self { cords: [PatchCord::EMPTY; MAX_PATCH_CORDS], patched: 0 }
     }
 
     pub const fn from_cords(cords: [PatchCord; MAX_PATCH_CORDS]) -> Self {
-        Self { cords }
+        Self { patched: Self::destinations(&cords), cords }
+    }
+
+    const fn destinations(cords: &[PatchCord; MAX_PATCH_CORDS]) -> u16 {
+        let (mut bits, mut i) = (0, 0);
+        while i < MAX_PATCH_CORDS {
+            if cords[i].is_active() {
+                bits |= 1 << cords[i].dest as u16;
+            }
+            i += 1;
+        }
+        bits
     }
 
     pub fn cords(&self) -> &[PatchCord; MAX_PATCH_CORDS] {
@@ -176,12 +189,13 @@ impl Patchbay {
     }
 
     pub fn set_cords(&mut self, cords: [PatchCord; MAX_PATCH_CORDS]) {
-        self.cords = cords;
+        *self = Self::from_cords(cords);
     }
 
     pub fn set_cord(&mut self, slot: usize, cord: PatchCord) -> bool {
         if slot < MAX_PATCH_CORDS {
             self.cords[slot] = PatchCord { amount: cord.amount.clamp(-1.0, 1.0), ..cord };
+            self.patched = Self::destinations(&self.cords);
             true
         } else {
             false
@@ -191,53 +205,34 @@ impl Patchbay {
     pub fn clear_cord(&mut self, slot: usize) {
         if slot < MAX_PATCH_CORDS {
             self.cords[slot] = PatchCord::EMPTY;
+            self.patched = Self::destinations(&self.cords);
         }
     }
 
     pub fn clear_all(&mut self) {
-        self.cords = [PatchCord::EMPTY; MAX_PATCH_CORDS];
+        *self = Self::new();
     }
 
     /// Returns `true` if any active cord is patched into `dest` (breaking its normalled connection).
     #[inline]
     pub fn is_patched(&self, dest: PatchDest) -> bool {
-        if matches!(dest, PatchDest::None) {
-            return false;
-        }
-        let mut i = 0;
-        while i < MAX_PATCH_CORDS {
-            let c = self.cords[i];
-            if c.is_active() && c.dest as u8 == dest as u8 {
-                return true;
-            }
-            i += 1;
-        }
-        false
+        self.patched & 1 << dest as u16 != 0
     }
 
     /// Evaluates destination `dest`: if patched, returns the attenuverted sum of all cords targeting
     /// `dest` (overriding `normal_value`); otherwise returns `normal_value`.
     #[inline]
     pub fn eval(&self, dest: PatchDest, signals: &PatchSignals, normal_value: f32) -> f32 {
-        if matches!(dest, PatchDest::None) {
+        if !self.is_patched(dest) {
             return normal_value;
         }
-        let mut patched = false;
         let mut sum = 0.0f32;
-        let mut i = 0;
-        while i < MAX_PATCH_CORDS {
-            let c = self.cords[i];
+        for c in &self.cords {
             if c.is_active() && c.dest as u8 == dest as u8 {
-                patched = true;
                 sum += signals.get(c.source) * c.amount;
             }
-            i += 1;
         }
-        if patched {
-            sum
-        } else {
-            normal_value
-        }
+        sum
     }
 }
 

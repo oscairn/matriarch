@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Panel parameters and enum selectors for Oscairn Matriarch.
 
+use crate::jacks::{Cables, JackIn, JackOut};
 use crate::patchbay::{PatchCord, MAX_PATCH_CORDS};
+use va_dsp::math::F32;
 
 /// Paraphonic voice allocation mode (matching Matriarch's 1 / 2 / 4 voice paraphony).
 #[repr(u8)]
@@ -188,6 +190,198 @@ impl LfoShape {
     }
 }
 
+/// The arpeggiator's Direction switch.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ArpMode {
+    /// As the keys were played.
+    #[default]
+    Order = 0,
+    ForwardBackward = 1,
+    Random = 2,
+}
+
+impl ArpMode {
+    pub const NAMES: [&'static str; 3] = ["Order", "Fwd/Bwd", "Random"];
+
+    #[inline]
+    pub fn from_value(v: f32) -> Self {
+        match (v + 0.5) as i32 {
+            0 => Self::Order,
+            1 => Self::ForwardBackward,
+            _ => Self::Random,
+        }
+    }
+}
+
+/// What opens the two VCAs.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum VcaMode {
+    /// The amp envelope opens both.
+    #[default]
+    AmpEnv = 0,
+    /// The filter envelope opens VCA 1, the amp envelope VCA 2.
+    Split = 1,
+    /// Open, keys or not.
+    Drone = 2,
+}
+
+impl VcaMode {
+    pub const NAMES: [&'static str; 3] = ["Amp Env", "Split", "Drone"];
+
+    #[inline]
+    pub fn from_value(v: f32) -> Self {
+        match (v + 0.5) as i32 {
+            0 => Self::AmpEnv,
+            1 => Self::Split,
+            _ => Self::Drone,
+        }
+    }
+}
+
+/// The oscillators the LFO's pitch amount reaches.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PitchAssign {
+    #[default]
+    All = 0,
+    Osc13 = 1,
+    Osc24 = 2,
+}
+
+impl PitchAssign {
+    pub const NAMES: [&'static str; 3] = ["All", "1 & 3", "2 & 4"];
+
+    #[inline]
+    pub fn from_value(v: f32) -> Self {
+        match (v + 0.5) as i32 {
+            0 => Self::All,
+            1 => Self::Osc13,
+            _ => Self::Osc24,
+        }
+    }
+}
+
+/// Arpeggiator step lengths, by name and in quarter notes.
+pub const ARP_DIVISIONS: [(&str, f32); 9] =
+    [("1/1", 4.0), ("1/2", 2.0), ("1/4", 1.0), ("1/4T", 2.0 / 3.0), ("1/8", 0.5), ("1/8T", 1.0 / 3.0), ("1/16", 0.25), ("1/16T", 1.0 / 6.0), ("1/32", 0.125)];
+
+/// The LFO's ranges, by name and as what they multiply its 0.05 to 30 Hz rate by; the last ends at 1.3 kHz.
+pub const LFO_RANGES: [(&str, f32); 3] = [("30 Hz", 1.0), ("200 Hz", 200.0 / 30.0), ("1.3 kHz", 1_300.0 / 30.0)];
+/// The fastest the LFO runs.
+pub const LFO_MAX_HZ: f32 = 1_300.0;
+
+/// A knob from 0 to 1 with an even sweep in octaves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sweep {
+    pub low: f32,
+    pub high: f32,
+}
+
+impl Sweep {
+    pub fn hz(self, knob: f32) -> f32 {
+        use va_dsp::math::F64;
+        self.low * (knob * f64::from(self.high / self.low).log2_() as f32).exp2_()
+    }
+
+    pub fn knob(self, hz: f32) -> f32 {
+        use va_dsp::math::F64;
+        (f64::from(hz / self.low).log2_() / f64::from(self.high / self.low).log2_()) as f32
+    }
+}
+
+/// The Utilities LFO's rate knob.
+pub const UTIL_LFO_SWEEP: Sweep = Sweep { low: 0.07, high: 520.0 };
+/// The fastest the Utilities LFO runs, with a voltage at its rate input.
+pub const UTIL_LFO_MAX_HZ: f32 = 620.0;
+/// The high-pass filter's cutoff knob.
+pub const HPF_SWEEP: Sweep = Sweep { low: 20.0, high: 16_000.0 };
+
+/// The controls and cables added after 0.1.x. At its default the engine plays exactly as it did without them, so a
+/// state saved then sounds the same. Knobs are kept as their parameters give them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Panel {
+    // Arp
+    pub arp_on: bool,
+    pub arp_mode: ArpMode,
+    /// `1..=4`.
+    pub arp_octaves: u8,
+    pub arp_hold: bool,
+    pub arp_bpm: f32,
+    /// In [`ARP_DIVISIONS`].
+    pub arp_division: u8,
+    /// Percent of a pair the first step takes (`50.0..=75.0`).
+    pub arp_swing: f32,
+    /// How much of a step sounds (`0.05..=1.0`).
+    pub arp_gate: f32,
+
+    // Modulation
+    /// In [`LFO_RANGES`].
+    pub lfo_range: u8,
+    /// The LFO shape switch's second set: Triangle plays a staircase, Saw a reverse saw and S&H a smooth random.
+    pub lfo_second_set: bool,
+    pub lfo_pitch_assign: PitchAssign,
+    /// The mod wheel scales the three LFO amounts, as on the hardware, rather than adding vibrato to them.
+    pub wheel_scales_lfo: bool,
+
+    // Utilities
+    /// On [`UTIL_LFO_SWEEP`].
+    pub util_lfo_rate: f32,
+    /// On [`HPF_SWEEP`].
+    pub hpf_cutoff: f32,
+    /// `-1.0..=1.0`.
+    pub attenuators: [f32; 3],
+    pub vca_mode: VcaMode,
+
+    // Oscillators
+    /// Square plays the narrow pulse.
+    pub narrow: [bool; 4],
+    /// The main sync button: off, no oscillator syncs.
+    pub sync_enable: bool,
+    /// Semitones (`-1.0..=1.0`).
+    pub fine_tune: f32,
+
+    // Filters
+    /// In the parallel mode VCF 1 is a high-pass and both sides get the sum, as on the hardware.
+    pub parallel_high_pass: bool,
+
+    // Delay
+    /// The delay time follows the clock; its knob picks the division.
+    pub delay_sync: bool,
+
+    pub cables: Cables,
+}
+
+impl Default for Panel {
+    fn default() -> Self {
+        Self {
+            arp_on: false,
+            arp_mode: ArpMode::Order,
+            arp_octaves: 1,
+            arp_hold: false,
+            arp_bpm: 120.0,
+            arp_division: 6,
+            arp_swing: 50.0,
+            arp_gate: 0.5,
+            lfo_range: 0,
+            lfo_second_set: false,
+            lfo_pitch_assign: PitchAssign::All,
+            wheel_scales_lfo: false,
+            util_lfo_rate: 0.4,
+            hpf_cutoff: 0.0,
+            attenuators: [0.0; 3],
+            vca_mode: VcaMode::AmpEnv,
+            narrow: [false; 4],
+            sync_enable: true,
+            fine_tune: 0.0,
+            parallel_high_pass: false,
+            delay_sync: false,
+            cables: [JackOut::Normalled; JackIn::COUNT],
+        }
+    }
+}
+
 /// Per-oscillator panel settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OscSettings {
@@ -274,6 +468,8 @@ pub struct Settings {
 
     // Semi-Modular Patchbay cords
     pub patch_cords: [PatchCord; MAX_PATCH_CORDS],
+
+    pub panel: Panel,
 }
 
 impl Default for Settings {
@@ -327,6 +523,8 @@ impl Default for Settings {
             delay_ping_pong: false,
 
             patch_cords: [PatchCord::EMPTY; MAX_PATCH_CORDS],
+
+            panel: Panel::default(),
         }
     }
 }

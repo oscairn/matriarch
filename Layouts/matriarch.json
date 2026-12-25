@@ -9,428 +9,309 @@
   },
   "grid": {
    "columns": 16,
-   "rows": 8
+   "rows": 40
   }
  },
  "pages": [
   {
-   "id": "play",
-   "title": "Play",
+   "id": "arp",
+   "title": "Arp / Seq",
    "elements": [
-    {
-     "element": "list",
-     "label": "Paraphony",
-     "parameter": { "id": 1 },
-     "place": { "x": 0, "y": 0, "w": 8, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Trig Mode",
-     "parameter": { "id": 2 },
-     "place": { "x": 8, "y": 0, "w": 8, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Glide",
-     "parameter": { "id": 3 },
-     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Velocity",
-     "parameter": { "id": 6 },
-     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "slider",
-     "label": "Volume",
-     "parameter": { "id": 4 },
-     "place": { "x": 0, "y": 3, "w": 8, "h": 1 }
-    },
-    {
-     "element": "stepper",
-     "label": "Pitch Bend Range",
-     "parameter": { "id": 5 },
-     "place": { "x": 8, "y": 3, "w": 8, "h": 1 }
-    }
+    {"element": "button", "label": "Play", "parameter": {"id": 90}, "place": {"x": 0, "y": 0, "w": 4, "h": 1}},
+    {"element": "button", "label": "Hold", "parameter": {"id": 93}, "place": {"x": 4, "y": 0, "w": 4, "h": 1}},
+    {"element": "list", "label": "Direction", "parameter": {"id": 91}, "place": {"x": 8, "y": 0, "w": 4, "h": 1}},
+    {"element": "stepper", "label": "Octaves", "parameter": {"id": 92}, "place": {"x": 12, "y": 0, "w": 4, "h": 1}},
+    {"element": "list", "label": "Step", "parameter": {"id": 95}, "place": {"x": 0, "y": 1, "w": 8, "h": 1}},
+    {"element": "list", "label": "Clock", "parameter": {"id": 98}, "place": {"x": 8, "y": 1, "w": 8, "h": 1}},
+    {"element": "knob", "label": "Rate", "parameter": {"id": 94}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Swing", "parameter": {"id": 96}, "place": {"x": 4, "y": 2, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Gate Length", "parameter": {"id": 97}, "place": {"x": 8, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Arp Rate In", "parameter": {"id": 200}, "place": {"x": 0, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Clock In", "parameter": {"id": 201}, "place": {"x": 4, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Arp On/Off In", "parameter": {"id": 202}, "place": {"x": 8, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Arp Reset In", "parameter": {"id": 203}, "place": {"x": 12, "y": 4, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: Arp CV, Arp Vel, Arp Gate, Clock", "place": {"x": 0, "y": 6, "w": 16, "h": 1}}
    ]
   },
   {
-   "id": "osc12",
-   "title": "Osc 1 & 2",
+   "id": "modulation",
+   "title": "Modulation",
    "elements": [
-    {
-     "element": "list",
-     "label": "Osc 1 Wave",
-     "parameter": { "id": 10 },
-     "place": { "x": 0, "y": 0, "w": 8, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Osc 1 Octave",
-     "parameter": { "id": 11 },
-     "place": { "x": 8, "y": 0, "w": 8, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Osc 1 Level",
-     "parameter": { "id": 12 },
-     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "list",
-     "label": "Osc 2 Wave",
-     "parameter": { "id": 13 },
-     "place": { "x": 0, "y": 3, "w": 8, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Osc 2 Octave",
-     "parameter": { "id": 14 },
-     "place": { "x": 8, "y": 3, "w": 8, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Osc 2 Tune",
-     "parameter": { "id": 15 },
-     "place": { "x": 0, "y": 4, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Osc 2 Level",
-     "parameter": { "id": 17 },
-     "place": { "x": 4, "y": 4, "w": 4, "h": 2 }
-    },
-    {
-     "element": "list",
-     "label": "Sync 2->1",
-     "parameter": { "id": 16 },
-     "place": { "x": 8, "y": 4, "w": 8, "h": 1 }
-    }
+    {"element": "list", "label": "LFO Shape", "parameter": {"id": 51}, "place": {"x": 0, "y": 0, "w": 8, "h": 1}},
+    {"element": "list", "label": "Shape Set", "parameter": {"id": 101}, "place": {"x": 8, "y": 0, "w": 8, "h": 1}},
+    {"element": "list", "label": "LFO Range", "parameter": {"id": 100}, "place": {"x": 0, "y": 1, "w": 8, "h": 1}},
+    {"element": "list", "label": "Pitch Assign", "parameter": {"id": 102}, "place": {"x": 8, "y": 1, "w": 8, "h": 1}},
+    {"element": "list", "label": "Mod Wheel", "parameter": {"id": 103}, "place": {"x": 0, "y": 2, "w": 16, "h": 1}},
+    {"element": "knob", "label": "LFO Rate", "parameter": {"id": 50}, "place": {"x": 0, "y": 3, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Pitch Amt", "parameter": {"id": 52}, "place": {"x": 4, "y": 3, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Cutoff Amt", "parameter": {"id": 53}, "place": {"x": 8, "y": 3, "w": 4, "h": 2}},
+    {"element": "knob", "label": "PW Amt", "parameter": {"id": 54}, "place": {"x": 12, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "LFO Rate In", "parameter": {"id": 204}, "place": {"x": 0, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "LFO Sync In", "parameter": {"id": 205}, "place": {"x": 4, "y": 5, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: LFO Wave, LFO S&H, Noise", "place": {"x": 0, "y": 7, "w": 16, "h": 1}}
    ]
   },
   {
-   "id": "osc34",
-   "title": "Osc 3 & 4",
+   "id": "utilities_1",
+   "title": "Utilities 1",
    "elements": [
-    {
-     "element": "list",
-     "label": "Osc 3 Wave",
-     "parameter": { "id": 18 },
-     "place": { "x": 0, "y": 0, "w": 8, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Osc 3 Octave",
-     "parameter": { "id": 19 },
-     "place": { "x": 8, "y": 0, "w": 8, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Osc 3 Tune",
-     "parameter": { "id": 20 },
-     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Osc 3 Level",
-     "parameter": { "id": 22 },
-     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "list",
-     "label": "Sync 3->2",
-     "parameter": { "id": 21 },
-     "place": { "x": 8, "y": 1, "w": 8, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Osc 4 Wave",
-     "parameter": { "id": 23 },
-     "place": { "x": 0, "y": 3, "w": 8, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Osc 4 Octave",
-     "parameter": { "id": 24 },
-     "place": { "x": 8, "y": 3, "w": 8, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Osc 4 Tune",
-     "parameter": { "id": 25 },
-     "place": { "x": 0, "y": 4, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Osc 4 Level",
-     "parameter": { "id": 27 },
-     "place": { "x": 4, "y": 4, "w": 4, "h": 2 }
-    },
-    {
-     "element": "list",
-     "label": "Sync 4->3",
-     "parameter": { "id": 26 },
-     "place": { "x": 8, "y": 4, "w": 8, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Noise",
-     "parameter": { "id": 28 },
-     "place": { "x": 0, "y": 6, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "CP3 Drive",
-     "parameter": { "id": 29 },
-     "place": { "x": 4, "y": 6, "w": 4, "h": 2 }
-    }
+    {"element": "knob", "label": "HPF Cutoff", "parameter": {"id": 105}, "place": {"x": 0, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Atten 1", "parameter": {"id": 106}, "place": {"x": 4, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Util LFO Rate", "parameter": {"id": 104}, "place": {"x": 8, "y": 0, "w": 4, "h": 2}},
+    {"element": "list", "label": "HPF In", "parameter": {"id": 206}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 1 In", "parameter": {"id": 207}, "place": {"x": 4, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 1 CV", "parameter": {"id": 208}, "place": {"x": 8, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Util Rate In", "parameter": {"id": 212}, "place": {"x": 12, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 1 In A", "parameter": {"id": 209}, "place": {"x": 0, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 1 In B", "parameter": {"id": 210}, "place": {"x": 4, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 1 In C", "parameter": {"id": 211}, "place": {"x": 8, "y": 4, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: HPF, Atten 1, Mult 1, Util LFO Tri, Util LFO Sq", "place": {"x": 0, "y": 6, "w": 16, "h": 1}}
    ]
   },
   {
-   "id": "filter",
-   "title": "Dual Filter",
+   "id": "oscillators",
+   "title": "Oscillators",
    "elements": [
-    {
-     "element": "list",
-     "label": "Filter Mode",
-     "parameter": { "id": 30 },
-     "place": { "x": 0, "y": 0, "w": 16, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Cutoff",
-     "parameter": { "id": 31 },
-     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Spacing",
-     "parameter": { "id": 32 },
-     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Resonance 1",
-     "parameter": { "id": 33 },
-     "place": { "x": 8, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Resonance 2",
-     "parameter": { "id": 34 },
-     "place": { "x": 12, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Env Amount",
-     "parameter": { "id": 35 },
-     "place": { "x": 0, "y": 3, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "KB Track",
-     "parameter": { "id": 36 },
-     "place": { "x": 4, "y": 3, "w": 4, "h": 2 }
-    }
+    {"element": "list", "label": "Osc 1 Wave", "parameter": {"id": 10}, "place": {"x": 0, "y": 0, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 1 Octave", "parameter": {"id": 11}, "place": {"x": 3, "y": 0, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 1 Square", "parameter": {"id": 110}, "place": {"x": 6, "y": 0, "w": 3, "h": 2}},
+    {"element": "button", "label": "Sync Enable", "parameter": {"id": 114}, "place": {"x": 9, "y": 0, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 2 Wave", "parameter": {"id": 13}, "place": {"x": 0, "y": 2, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 2 Octave", "parameter": {"id": 14}, "place": {"x": 3, "y": 2, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 2 Square", "parameter": {"id": 111}, "place": {"x": 6, "y": 2, "w": 3, "h": 2}},
+    {"element": "list", "label": "Sync 2->1", "parameter": {"id": 16}, "place": {"x": 9, "y": 2, "w": 3, "h": 2}},
+    {"element": "slider", "label": "Osc 2 Tune", "parameter": {"id": 15}, "place": {"x": 12, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 3 Wave", "parameter": {"id": 18}, "place": {"x": 0, "y": 4, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 3 Octave", "parameter": {"id": 19}, "place": {"x": 3, "y": 4, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 3 Square", "parameter": {"id": 112}, "place": {"x": 6, "y": 4, "w": 3, "h": 2}},
+    {"element": "list", "label": "Sync 3->2", "parameter": {"id": 21}, "place": {"x": 9, "y": 4, "w": 3, "h": 2}},
+    {"element": "slider", "label": "Osc 3 Tune", "parameter": {"id": 20}, "place": {"x": 12, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 4 Wave", "parameter": {"id": 23}, "place": {"x": 0, "y": 6, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 4 Octave", "parameter": {"id": 24}, "place": {"x": 3, "y": 6, "w": 3, "h": 2}},
+    {"element": "list", "label": "Osc 4 Square", "parameter": {"id": 113}, "place": {"x": 6, "y": 6, "w": 3, "h": 2}},
+    {"element": "list", "label": "Sync 4->3", "parameter": {"id": 26}, "place": {"x": 9, "y": 6, "w": 3, "h": 2}},
+    {"element": "slider", "label": "Osc 4 Tune", "parameter": {"id": 25}, "place": {"x": 12, "y": 6, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 1 Pitch", "parameter": {"id": 213}, "place": {"x": 0, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 2 Pitch", "parameter": {"id": 214}, "place": {"x": 4, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 3 Pitch", "parameter": {"id": 215}, "place": {"x": 8, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 4 Pitch", "parameter": {"id": 216}, "place": {"x": 12, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 1 Lin FM", "parameter": {"id": 217}, "place": {"x": 0, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 2 Lin FM", "parameter": {"id": 218}, "place": {"x": 4, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 3 Lin FM", "parameter": {"id": 219}, "place": {"x": 8, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 4 Lin FM", "parameter": {"id": 220}, "place": {"x": 12, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 1 PWM", "parameter": {"id": 221}, "place": {"x": 0, "y": 12, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 2 PWM", "parameter": {"id": 222}, "place": {"x": 4, "y": 12, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 3 PWM", "parameter": {"id": 223}, "place": {"x": 8, "y": 12, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 4 PWM", "parameter": {"id": 224}, "place": {"x": 12, "y": 12, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: Osc 1, Osc 2, Osc 3, Osc 4", "place": {"x": 0, "y": 14, "w": 16, "h": 1}}
    ]
   },
   {
-   "id": "env",
+   "id": "mixer",
+   "title": "Mixer",
+   "elements": [
+    {"element": "knob", "label": "Osc 1", "parameter": {"id": 12}, "place": {"x": 0, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Osc 2", "parameter": {"id": 17}, "place": {"x": 4, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Osc 3", "parameter": {"id": 22}, "place": {"x": 8, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Osc 4", "parameter": {"id": 27}, "place": {"x": 12, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Noise", "parameter": {"id": 28}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
+    {"element": "knob", "label": "CP3 Drive", "parameter": {"id": 29}, "place": {"x": 4, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Noise In", "parameter": {"id": 229}, "place": {"x": 8, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 1 In", "parameter": {"id": 225}, "place": {"x": 0, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 2 In", "parameter": {"id": 226}, "place": {"x": 4, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 3 In", "parameter": {"id": 227}, "place": {"x": 8, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 4 In", "parameter": {"id": 228}, "place": {"x": 12, "y": 4, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: Mixer", "place": {"x": 0, "y": 6, "w": 16, "h": 1}}
+   ]
+  },
+  {
+   "id": "filters",
+   "title": "Filters",
+   "elements": [
+    {"element": "list", "label": "Filter Mode", "parameter": {"id": 30}, "place": {"x": 0, "y": 0, "w": 8, "h": 1}},
+    {"element": "list", "label": "Parallel VCF 1", "parameter": {"id": 115}, "place": {"x": 8, "y": 0, "w": 8, "h": 1}},
+    {"element": "knob", "label": "Cutoff", "parameter": {"id": 31}, "place": {"x": 0, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Spacing", "parameter": {"id": 32}, "place": {"x": 4, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Resonance 1", "parameter": {"id": 33}, "place": {"x": 8, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Resonance 2", "parameter": {"id": 34}, "place": {"x": 12, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Env Amount", "parameter": {"id": 35}, "place": {"x": 0, "y": 3, "w": 4, "h": 2}},
+    {"element": "knob", "label": "KB Track", "parameter": {"id": 36}, "place": {"x": 4, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "Spacing In", "parameter": {"id": 234}, "place": {"x": 8, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "Env Amt In", "parameter": {"id": 235}, "place": {"x": 12, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCF 1 In", "parameter": {"id": 230}, "place": {"x": 0, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCF 2 In", "parameter": {"id": 231}, "place": {"x": 4, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "Cutoff 1 In", "parameter": {"id": 232}, "place": {"x": 8, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "Cutoff 2 In", "parameter": {"id": 233}, "place": {"x": 12, "y": 5, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: VCF 1, VCF 2", "place": {"x": 0, "y": 7, "w": 16, "h": 1}}
+   ]
+  },
+  {
+   "id": "utilities_2",
+   "title": "Utilities 2",
+   "elements": [
+    {"element": "knob", "label": "Atten 2", "parameter": {"id": 107}, "place": {"x": 0, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Atten 3", "parameter": {"id": 108}, "place": {"x": 4, "y": 0, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA Mode", "parameter": {"id": 109}, "place": {"x": 8, "y": 0, "w": 8, "h": 2}},
+    {"element": "list", "label": "Atten 2 In", "parameter": {"id": 236}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 2 CV", "parameter": {"id": 237}, "place": {"x": 4, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 3 In", "parameter": {"id": 238}, "place": {"x": 8, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 3 CV", "parameter": {"id": 239}, "place": {"x": 12, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 2 In A", "parameter": {"id": 240}, "place": {"x": 0, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 2 In B", "parameter": {"id": 241}, "place": {"x": 4, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 2 In C", "parameter": {"id": 242}, "place": {"x": 8, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 1 In", "parameter": {"id": 243}, "place": {"x": 12, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 2 In", "parameter": {"id": 244}, "place": {"x": 0, "y": 6, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 1 CV", "parameter": {"id": 245}, "place": {"x": 4, "y": 6, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 2 CV", "parameter": {"id": 246}, "place": {"x": 8, "y": 6, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: Atten 2, Atten 3, Mult 2, VCA 1, VCA 2, VCA Sum", "place": {"x": 0, "y": 8, "w": 16, "h": 1}}
+   ]
+  },
+  {
+   "id": "envelopes",
    "title": "Envelopes",
    "elements": [
-    {
-     "element": "knob",
-     "label": "Filter Attack",
-     "parameter": { "id": 40 },
-     "place": { "x": 0, "y": 0, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Filter Decay",
-     "parameter": { "id": 41 },
-     "place": { "x": 4, "y": 0, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Filter Sustain",
-     "parameter": { "id": 42 },
-     "place": { "x": 8, "y": 0, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Filter Release",
-     "parameter": { "id": 43 },
-     "place": { "x": 12, "y": 0, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Amp Attack",
-     "parameter": { "id": 44 },
-     "place": { "x": 0, "y": 2, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Amp Decay",
-     "parameter": { "id": 45 },
-     "place": { "x": 4, "y": 2, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Amp Sustain",
-     "parameter": { "id": 46 },
-     "place": { "x": 8, "y": 2, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Amp Release",
-     "parameter": { "id": 47 },
-     "place": { "x": 12, "y": 2, "w": 4, "h": 2 }
-    }
+    {"element": "knob", "label": "Filter Attack", "parameter": {"id": 40}, "place": {"x": 0, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Filter Decay", "parameter": {"id": 41}, "place": {"x": 4, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Filter Sustain", "parameter": {"id": 42}, "place": {"x": 8, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Filter Release", "parameter": {"id": 43}, "place": {"x": 12, "y": 0, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Amp Attack", "parameter": {"id": 44}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Amp Decay", "parameter": {"id": 45}, "place": {"x": 4, "y": 2, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Amp Sustain", "parameter": {"id": 46}, "place": {"x": 8, "y": 2, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Amp Release", "parameter": {"id": 47}, "place": {"x": 12, "y": 2, "w": 4, "h": 2}},
+    {"element": "list", "label": "Filter Gate", "parameter": {"id": 247}, "place": {"x": 0, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Filter Trig", "parameter": {"id": 248}, "place": {"x": 4, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Amp Gate", "parameter": {"id": 249}, "place": {"x": 8, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Amp Trig", "parameter": {"id": 250}, "place": {"x": 12, "y": 4, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: Filter Env +, -, End, Amp Env +, -, End", "place": {"x": 0, "y": 6, "w": 16, "h": 1}}
    ]
   },
   {
-   "id": "lfo_delay",
-   "title": "LFO & Delay",
+   "id": "delay",
+   "title": "Stereo Delay",
    "elements": [
-    {
-     "element": "list",
-     "label": "LFO Shape",
-     "parameter": { "id": 51 },
-     "place": { "x": 0, "y": 0, "w": 16, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "LFO Rate",
-     "parameter": { "id": 50 },
-     "place": { "x": 0, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Pitch Mod",
-     "parameter": { "id": 52 },
-     "place": { "x": 4, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Cutoff Mod",
-     "parameter": { "id": 53 },
-     "place": { "x": 8, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "PW Mod",
-     "parameter": { "id": 54 },
-     "place": { "x": 12, "y": 1, "w": 4, "h": 2 }
-    },
-    {
-     "element": "list",
-     "label": "Delay Mode",
-     "parameter": { "id": 64 },
-     "place": { "x": 0, "y": 4, "w": 16, "h": 1 }
-    },
-    {
-     "element": "knob",
-     "label": "Delay Time",
-     "parameter": { "id": 60 },
-     "place": { "x": 0, "y": 5, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Delay Spacing",
-     "parameter": { "id": 61 },
-     "place": { "x": 4, "y": 5, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Feedback",
-     "parameter": { "id": 62 },
-     "place": { "x": 8, "y": 5, "w": 4, "h": 2 }
-    },
-    {
-     "element": "knob",
-     "label": "Delay Mix",
-     "parameter": { "id": 63 },
-     "place": { "x": 12, "y": 5, "w": 4, "h": 2 }
-    }
+    {"element": "list", "label": "Delay Mode", "parameter": {"id": 64}, "place": {"x": 0, "y": 0, "w": 8, "h": 1}},
+    {"element": "button", "label": "Sync", "parameter": {"id": 117}, "place": {"x": 8, "y": 0, "w": 8, "h": 1}},
+    {"element": "knob", "label": "Time", "parameter": {"id": 60}, "place": {"x": 0, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Spacing", "parameter": {"id": 61}, "place": {"x": 4, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Feedback", "parameter": {"id": 62}, "place": {"x": 8, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Mix", "parameter": {"id": 63}, "place": {"x": 12, "y": 1, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay 1 In", "parameter": {"id": 251}, "place": {"x": 0, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay 2 In", "parameter": {"id": 252}, "place": {"x": 4, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Time", "parameter": {"id": 253}, "place": {"x": 8, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Time 1", "parameter": {"id": 254}, "place": {"x": 12, "y": 3, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Time 2", "parameter": {"id": 255}, "place": {"x": 0, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay FB", "parameter": {"id": 256}, "place": {"x": 4, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay FB 2", "parameter": {"id": 257}, "place": {"x": 8, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Mix In", "parameter": {"id": 258}, "place": {"x": 12, "y": 5, "w": 4, "h": 2}},
+    {"element": "list", "label": "Ping-Pong In", "parameter": {"id": 259}, "place": {"x": 0, "y": 7, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Sync In", "parameter": {"id": 260}, "place": {"x": 4, "y": 7, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: Delay 1, Delay 2", "place": {"x": 0, "y": 9, "w": 16, "h": 1}}
+   ]
+  },
+  {
+   "id": "play",
+   "title": "Play / Out",
+   "elements": [
+    {"element": "list", "label": "Paraphony", "parameter": {"id": 1}, "place": {"x": 0, "y": 0, "w": 8, "h": 1}},
+    {"element": "list", "label": "Trig Mode", "parameter": {"id": 2}, "place": {"x": 8, "y": 0, "w": 8, "h": 1}},
+    {"element": "knob", "label": "Glide", "parameter": {"id": 3}, "place": {"x": 0, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Velocity", "parameter": {"id": 6}, "place": {"x": 4, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Fine Tune", "parameter": {"id": 116}, "place": {"x": 8, "y": 1, "w": 4, "h": 2}},
+    {"element": "slider", "label": "Volume", "parameter": {"id": 4}, "place": {"x": 0, "y": 3, "w": 8, "h": 1}},
+    {"element": "stepper", "label": "Pitch Bend Range", "parameter": {"id": 5}, "place": {"x": 8, "y": 3, "w": 8, "h": 1}},
+    {"element": "label", "text": "Outputs: Main L, Main R", "place": {"x": 0, "y": 4, "w": 16, "h": 1}}
+   ]
+  },
+  {
+   "id": "rear",
+   "title": "Rear Panel",
+   "elements": [
+    {"element": "list", "label": "Clock In", "parameter": {"id": 201}, "place": {"x": 0, "y": 0, "w": 4, "h": 2}},
+    {"element": "list", "label": "Arp On/Off In", "parameter": {"id": 202}, "place": {"x": 4, "y": 0, "w": 4, "h": 2}},
+    {"element": "list", "label": "Arp Reset In", "parameter": {"id": 203}, "place": {"x": 8, "y": 0, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Sync In", "parameter": {"id": 260}, "place": {"x": 12, "y": 0, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay FB 2", "parameter": {"id": 257}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
+    {"element": "label", "text": "Outputs: KB CV, KB Gate, KB Vel, KB AT, Pitch Wheel, Mod Wheel, Exp Pedal", "place": {"x": 0, "y": 4, "w": 16, "h": 1}},
+    {"element": "label", "text": "Outputs: Clock, Delay 1, Delay 2, Main L, Main R", "place": {"x": 0, "y": 5, "w": 16, "h": 1}}
    ]
   },
   {
    "id": "patchbay",
    "title": "Patchbay",
    "elements": [
-    {
-     "element": "list",
-     "label": "Patch 1 Src",
-     "parameter": { "id": 70 },
-     "place": { "x": 0, "y": 0, "w": 5, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Patch 1 Dst",
-     "parameter": { "id": 71 },
-     "place": { "x": 5, "y": 0, "w": 5, "h": 1 }
-    },
-    {
-     "element": "slider",
-     "label": "Patch 1 Amt",
-     "parameter": { "id": 72 },
-     "place": { "x": 10, "y": 0, "w": 6, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Patch 2 Src",
-     "parameter": { "id": 73 },
-     "place": { "x": 0, "y": 2, "w": 5, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Patch 2 Dst",
-     "parameter": { "id": 74 },
-     "place": { "x": 5, "y": 2, "w": 5, "h": 1 }
-    },
-    {
-     "element": "slider",
-     "label": "Patch 2 Amt",
-     "parameter": { "id": 75 },
-     "place": { "x": 10, "y": 2, "w": 6, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Patch 3 Src",
-     "parameter": { "id": 76 },
-     "place": { "x": 0, "y": 4, "w": 5, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Patch 3 Dst",
-     "parameter": { "id": 77 },
-     "place": { "x": 5, "y": 4, "w": 5, "h": 1 }
-    },
-    {
-     "element": "slider",
-     "label": "Patch 3 Amt",
-     "parameter": { "id": 78 },
-     "place": { "x": 10, "y": 4, "w": 6, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Patch 4 Src",
-     "parameter": { "id": 79 },
-     "place": { "x": 0, "y": 6, "w": 5, "h": 1 }
-    },
-    {
-     "element": "list",
-     "label": "Patch 4 Dst",
-     "parameter": { "id": 80 },
-     "place": { "x": 5, "y": 6, "w": 5, "h": 1 }
-    },
-    {
-     "element": "slider",
-     "label": "Patch 4 Amt",
-     "parameter": { "id": 81 },
-     "place": { "x": 10, "y": 6, "w": 6, "h": 1 }
-    }
+    {"element": "list", "label": "Patch 1 Src", "parameter": {"id": 70}, "place": {"x": 0, "y": 0, "w": 5, "h": 1}},
+    {"element": "list", "label": "Patch 1 Dst", "parameter": {"id": 71}, "place": {"x": 5, "y": 0, "w": 5, "h": 1}},
+    {"element": "slider", "label": "Patch 1 Amt", "parameter": {"id": 72}, "place": {"x": 10, "y": 0, "w": 6, "h": 1}},
+    {"element": "list", "label": "Patch 2 Src", "parameter": {"id": 73}, "place": {"x": 0, "y": 1, "w": 5, "h": 1}},
+    {"element": "list", "label": "Patch 2 Dst", "parameter": {"id": 74}, "place": {"x": 5, "y": 1, "w": 5, "h": 1}},
+    {"element": "slider", "label": "Patch 2 Amt", "parameter": {"id": 75}, "place": {"x": 10, "y": 1, "w": 6, "h": 1}},
+    {"element": "list", "label": "Patch 3 Src", "parameter": {"id": 76}, "place": {"x": 0, "y": 2, "w": 5, "h": 1}},
+    {"element": "list", "label": "Patch 3 Dst", "parameter": {"id": 77}, "place": {"x": 5, "y": 2, "w": 5, "h": 1}},
+    {"element": "slider", "label": "Patch 3 Amt", "parameter": {"id": 78}, "place": {"x": 10, "y": 2, "w": 6, "h": 1}},
+    {"element": "list", "label": "Patch 4 Src", "parameter": {"id": 79}, "place": {"x": 0, "y": 3, "w": 5, "h": 1}},
+    {"element": "list", "label": "Patch 4 Dst", "parameter": {"id": 80}, "place": {"x": 5, "y": 3, "w": 5, "h": 1}},
+    {"element": "slider", "label": "Patch 4 Amt", "parameter": {"id": 81}, "place": {"x": 10, "y": 3, "w": 6, "h": 1}},
+    {"element": "list", "label": "Arp Rate In", "parameter": {"id": 200}, "place": {"x": 0, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Clock In", "parameter": {"id": 201}, "place": {"x": 4, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Arp On/Off In", "parameter": {"id": 202}, "place": {"x": 8, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "Arp Reset In", "parameter": {"id": 203}, "place": {"x": 12, "y": 4, "w": 4, "h": 2}},
+    {"element": "list", "label": "LFO Rate In", "parameter": {"id": 204}, "place": {"x": 0, "y": 6, "w": 4, "h": 2}},
+    {"element": "list", "label": "LFO Sync In", "parameter": {"id": 205}, "place": {"x": 4, "y": 6, "w": 4, "h": 2}},
+    {"element": "list", "label": "HPF In", "parameter": {"id": 206}, "place": {"x": 8, "y": 6, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 1 In", "parameter": {"id": 207}, "place": {"x": 12, "y": 6, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 1 CV", "parameter": {"id": 208}, "place": {"x": 0, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 1 In A", "parameter": {"id": 209}, "place": {"x": 4, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 1 In B", "parameter": {"id": 210}, "place": {"x": 8, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 1 In C", "parameter": {"id": 211}, "place": {"x": 12, "y": 8, "w": 4, "h": 2}},
+    {"element": "list", "label": "Util Rate In", "parameter": {"id": 212}, "place": {"x": 0, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 1 Pitch", "parameter": {"id": 213}, "place": {"x": 4, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 2 Pitch", "parameter": {"id": 214}, "place": {"x": 8, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 3 Pitch", "parameter": {"id": 215}, "place": {"x": 12, "y": 10, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 4 Pitch", "parameter": {"id": 216}, "place": {"x": 0, "y": 12, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 1 Lin FM", "parameter": {"id": 217}, "place": {"x": 4, "y": 12, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 2 Lin FM", "parameter": {"id": 218}, "place": {"x": 8, "y": 12, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 3 Lin FM", "parameter": {"id": 219}, "place": {"x": 12, "y": 12, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 4 Lin FM", "parameter": {"id": 220}, "place": {"x": 0, "y": 14, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 1 PWM", "parameter": {"id": 221}, "place": {"x": 4, "y": 14, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 2 PWM", "parameter": {"id": 222}, "place": {"x": 8, "y": 14, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 3 PWM", "parameter": {"id": 223}, "place": {"x": 12, "y": 14, "w": 4, "h": 2}},
+    {"element": "list", "label": "Osc 4 PWM", "parameter": {"id": 224}, "place": {"x": 0, "y": 16, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 1 In", "parameter": {"id": 225}, "place": {"x": 4, "y": 16, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 2 In", "parameter": {"id": 226}, "place": {"x": 8, "y": 16, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 3 In", "parameter": {"id": 227}, "place": {"x": 12, "y": 16, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Osc 4 In", "parameter": {"id": 228}, "place": {"x": 0, "y": 18, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mix Noise In", "parameter": {"id": 229}, "place": {"x": 4, "y": 18, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCF 1 In", "parameter": {"id": 230}, "place": {"x": 8, "y": 18, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCF 2 In", "parameter": {"id": 231}, "place": {"x": 12, "y": 18, "w": 4, "h": 2}},
+    {"element": "list", "label": "Cutoff 1 In", "parameter": {"id": 232}, "place": {"x": 0, "y": 20, "w": 4, "h": 2}},
+    {"element": "list", "label": "Cutoff 2 In", "parameter": {"id": 233}, "place": {"x": 4, "y": 20, "w": 4, "h": 2}},
+    {"element": "list", "label": "Spacing In", "parameter": {"id": 234}, "place": {"x": 8, "y": 20, "w": 4, "h": 2}},
+    {"element": "list", "label": "Env Amt In", "parameter": {"id": 235}, "place": {"x": 12, "y": 20, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 2 In", "parameter": {"id": 236}, "place": {"x": 0, "y": 22, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 2 CV", "parameter": {"id": 237}, "place": {"x": 4, "y": 22, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 3 In", "parameter": {"id": 238}, "place": {"x": 8, "y": 22, "w": 4, "h": 2}},
+    {"element": "list", "label": "Atten 3 CV", "parameter": {"id": 239}, "place": {"x": 12, "y": 22, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 2 In A", "parameter": {"id": 240}, "place": {"x": 0, "y": 24, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 2 In B", "parameter": {"id": 241}, "place": {"x": 4, "y": 24, "w": 4, "h": 2}},
+    {"element": "list", "label": "Mult 2 In C", "parameter": {"id": 242}, "place": {"x": 8, "y": 24, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 1 In", "parameter": {"id": 243}, "place": {"x": 12, "y": 24, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 2 In", "parameter": {"id": 244}, "place": {"x": 0, "y": 26, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 1 CV", "parameter": {"id": 245}, "place": {"x": 4, "y": 26, "w": 4, "h": 2}},
+    {"element": "list", "label": "VCA 2 CV", "parameter": {"id": 246}, "place": {"x": 8, "y": 26, "w": 4, "h": 2}},
+    {"element": "list", "label": "Filter Gate", "parameter": {"id": 247}, "place": {"x": 12, "y": 26, "w": 4, "h": 2}},
+    {"element": "list", "label": "Filter Trig", "parameter": {"id": 248}, "place": {"x": 0, "y": 28, "w": 4, "h": 2}},
+    {"element": "list", "label": "Amp Gate", "parameter": {"id": 249}, "place": {"x": 4, "y": 28, "w": 4, "h": 2}},
+    {"element": "list", "label": "Amp Trig", "parameter": {"id": 250}, "place": {"x": 8, "y": 28, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay 1 In", "parameter": {"id": 251}, "place": {"x": 12, "y": 28, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay 2 In", "parameter": {"id": 252}, "place": {"x": 0, "y": 30, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Time", "parameter": {"id": 253}, "place": {"x": 4, "y": 30, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Time 1", "parameter": {"id": 254}, "place": {"x": 8, "y": 30, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Time 2", "parameter": {"id": 255}, "place": {"x": 12, "y": 30, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay FB", "parameter": {"id": 256}, "place": {"x": 0, "y": 32, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay FB 2", "parameter": {"id": 257}, "place": {"x": 4, "y": 32, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Mix In", "parameter": {"id": 258}, "place": {"x": 8, "y": 32, "w": 4, "h": 2}},
+    {"element": "list", "label": "Ping-Pong In", "parameter": {"id": 259}, "place": {"x": 12, "y": 32, "w": 4, "h": 2}},
+    {"element": "list", "label": "Delay Sync In", "parameter": {"id": 260}, "place": {"x": 0, "y": 34, "w": 4, "h": 2}}
    ]
   }
  ]

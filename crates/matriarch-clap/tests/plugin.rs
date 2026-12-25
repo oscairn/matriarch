@@ -4,6 +4,7 @@
 //! `oscairn.voice-budget`, and `Layouts/matriarch.json` validation.
 
 use oscairn_matriarch::{clap_entry, id, Matriarch};
+use oscairn_matriarch_core::{JackIn, JackOut};
 use oscairn_plugin::clap_sys::ext::params::{clap_plugin_params, CLAP_EXT_PARAMS};
 use oscairn_plugin::clap_sys::process::CLAP_PROCESS_SLEEP;
 use oscairn_plugin::testing::{Harness, NoteEnd, Send};
@@ -165,7 +166,7 @@ fn offers_required_clap_and_oscairn_extensions() {
 }
 
 #[test]
-fn layout_passes_host_check_and_exposes_every_parameter_once() {
+fn layout_passes_host_check_and_exposes_every_parameter() {
     let text = std::fs::read_to_string(Path::new(ROOT).join("Layouts/matriarch.json")).unwrap();
     let of = |p: &Param| oscairn_layout::Param { id: p.id, name: p.name.into(), module: p.module.into(), stepped: p.is_stepped(), ..Default::default() };
     let params: Vec<_> = Matriarch::PARAMS.iter().map(of).collect();
@@ -175,12 +176,109 @@ fn layout_passes_host_check_and_exposes_every_parameter_once() {
     assert!(layout["screen"]["min"]["width"].as_u64() <= Some(640));
     assert!(layout["screen"]["min"]["height"].as_u64() <= Some(340));
 
-    let elements: Vec<&Value> = layout["pages"].as_array().unwrap().iter().flat_map(|p| p["elements"].as_array().unwrap()).collect();
-    let mut shown: Vec<u64> = elements.iter().filter_map(|e| e["parameter"]["id"].as_u64()).collect();
-    shown.sort_unstable();
-    let mut expected: Vec<u64> = Matriarch::PARAMS.iter().map(|p| u64::from(p.id)).collect();
-    expected.sort_unstable();
-    assert_eq!(shown, expected, "every parameter must appear once in Layouts/matriarch.json");
+    let pages = layout["pages"].as_array().unwrap();
+    let titles: Vec<_> = pages.iter().map(|p| p["title"].as_str().unwrap()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Arp / Seq",
+            "Modulation",
+            "Utilities 1",
+            "Oscillators",
+            "Mixer",
+            "Filters",
+            "Utilities 2",
+            "Envelopes",
+            "Stereo Delay",
+            "Play / Out",
+            "Rear Panel",
+            "Patchbay"
+        ]
+    );
+    // The rear panel and the patchbay show jacks again; every other page is a parameter's own.
+    let shown = |pages: &[Value]| -> Vec<u32> {
+        let elements = pages.iter().flat_map(|p| p["elements"].as_array().unwrap());
+        let mut ids: Vec<u32> = elements.filter_map(|e| e["parameter"]["id"].as_u64()).map(|i| i as u32).collect();
+        ids.sort_unstable();
+        ids
+    };
+    let slots = id::PATCH1_SRC..=id::PATCH4_AMT;
+    let expected: Vec<u32> = Matriarch::PARAMS.iter().map(|p| p.id).collect();
+    assert_eq!(shown(&pages[..10]), expected.iter().copied().filter(|i| !slots.contains(i)).collect::<Vec<_>>());
+    assert_eq!(shown(&pages[11..]), expected.iter().copied().filter(|&i| slots.contains(&i) || i >= id::JACKS).collect::<Vec<_>>());
+
+    for page in pages {
+        let places: Vec<[u64; 4]> =
+            page["elements"].as_array().unwrap().iter().map(|e| ["x", "y", "w", "h"].map(|k| e["place"][k].as_u64().unwrap())).collect();
+        for (i, a) in places.iter().enumerate() {
+            for b in &places[..i] {
+                let apart = |k: usize| a[k] + a[k + 2] <= b[k] || b[k] + b[k + 2] <= a[k];
+                assert!(apart(0) || apart(1), "{}: {a:?} and {b:?} overlap", page["title"]);
+            }
+        }
+    }
+}
+
+/// The jacks' numbers are in saved states: a new jack goes at the end of its list.
+#[test]
+fn jack_numbers_stay() {
+    let name = |id| Matriarch::PARAMS.iter().find(|p| p.id == id).unwrap().name;
+    assert_eq!([200, 213, 232, 233, 250, 260].map(name), ["Arp Rate In", "Osc 1 Pitch", "Cutoff 1 In", "Cutoff 2 In", "Amp Trig", "Delay Sync In"]);
+    let text = |v: f64| Matriarch::value_to_text(id::JACKS, v).unwrap();
+    assert_eq!([0.0, 1.0, 2.0, 24.0, 38.0, 43.0].map(text), ["Normalled", "Dead Patch", "LFO Wave", "Filter Env -", "KB AT", "Main R"]);
+}
+
+#[test]
+fn a_state_names_a_later_control_only_when_it_is_used() {
+    let mut a = Rig::new();
+    let plain = a.h.save().unwrap();
+    let jack = id::JACKS + JackIn::Cutoff1 as u32;
+    let set = |id, value| Send::Param { time: 0, id, value };
+    a.block(&[set(jack, 2.0), set(id::ARP_PLAY, 1.0)]);
+    let changed = a.h.save().unwrap();
+    assert_eq!(changed.len(), plain.len() + 2 * 12, "an id and a value each");
+    let mut b = Rig::new();
+    assert!(b.h.load(&changed));
+    assert_eq!((b.value(jack), b.value(id::ARP_PLAY), b.h.save().unwrap()), (2.0, 1.0, changed));
+    // An old state opened over it puts them back.
+    assert!(b.h.load(&plain));
+    assert_eq!((b.value(jack), b.h.save().unwrap()), (0.0, plain));
+}
+
+#[test]
+fn sweeps_read_in_hz() {
+    let text = |id, v| Matriarch::value_to_text(id, v).unwrap();
+    assert_eq!((text(id::UTIL_LFO_RATE, 0.0), text(id::UTIL_LFO_RATE, 1.0)), ("0.07 Hz".into(), "520.00 Hz".into()));
+    for id in [id::UTIL_LFO_RATE, id::HPF_CUTOFF] {
+        let v = Matriarch::text_to_value(id, &text(id, 0.7)).unwrap();
+        assert!((v - 0.7).abs() < 1e-3, "{v}");
+        assert!(Matriarch::text_to_value(id, "-3 Hz").is_err() && Matriarch::text_to_value(id, "x").is_err());
+    }
+}
+
+#[test]
+fn jacks_arpeggiator_and_pressure_work_over_clap() {
+    let set = |id, value| Send::Param { time: 0, id, value };
+    let cable = |to: JackIn, from: JackOut| set(id::JACKS + to as u32, f64::from(from as u8));
+    // Pressure opens the VCA of a drone.
+    let mut r = Rig::new();
+    let (shut, _, _) =
+        r.block(&[set(id::DELAY_MIX, 0.0), set(id::VCA_MODE, 2.0), cable(JackIn::Vca1Cv, JackOut::KbAftertouch), cable(JackIn::Vca2Cv, JackOut::KbAftertouch)]);
+    let (open, sleeps, _) = r.block(&[Send::Midi { time: 0, data: [0xd0, 127, 0] }]);
+    assert!(shut < 1e-6 && open > 0.02 && !sleeps, "{shut} {open}");
+
+    // More notes let go at once than there are voices: the host hears of every one, and of none of the arpeggiator's.
+    let mut r = Rig::new();
+    let mut events = vec![set(id::ARP_PLAY, 1.0)];
+    events.extend((0..16).map(|i| on(i, 40 + i as i16, 0.8)));
+    let (peak, _, ended) = r.block(&events);
+    assert!(peak > 0.02 && ended.is_empty());
+    let (_, _, mut ended) = r.block(&(0..16).map(|i| off(i, 40 + i as i16)).collect::<Vec<_>>());
+    ended.extend(r.blocks(2_000).2);
+    let mut ids: Vec<i32> = ended.iter().map(|e| e.id).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, (0..16).collect::<Vec<_>>());
+    assert!(r.block(&[]).1, "it sleeps after the last key");
 }
 
 /// Every state under `tests/states/<version>/` (each written by that version) opens, saves the same bytes again

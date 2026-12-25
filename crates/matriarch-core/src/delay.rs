@@ -131,8 +131,18 @@ impl BbdDelay {
     pub fn tick(&mut self, in_l: f32, in_r: f32, time_ms: f32, spacing: f32, feedback: f32, mix: f32, ping_pong: bool, cal: &Calibration) -> (f32, f32) {
         let base_ms = time_ms.clamp(cal.bbd_min_ms, cal.bbd_max_ms);
         let sp = spacing.clamp(-0.5, 0.5);
-        let l_ms = (base_ms * (1.0 - sp)).clamp(cal.bbd_min_ms, cal.bbd_max_ms);
-        let r_ms = (base_ms * (1.0 + sp)).clamp(cal.bbd_min_ms, cal.bbd_max_ms);
+        let (l_ms, r_ms) = (base_ms * (1.0 - sp), base_ms * (1.0 + sp));
+        let (wet_l, wet_r) = self.tick_wet([in_l, in_r], [l_ms, r_ms], [feedback; 2], ping_pong, cal);
+        let m = mix.clamp(0.0, 1.0);
+        let dry = 1.0 - m;
+        (in_l * dry + wet_l * m, in_r * dry + wet_r * m)
+    }
+
+    /// One stereo sample of the echoes alone, with each side's input, time (ms) and feedback its own.
+    #[inline]
+    pub fn tick_wet(&mut self, [in_l, in_r]: [f32; 2], [l_ms, r_ms]: [f32; 2], feedback: [f32; 2], ping_pong: bool, cal: &Calibration) -> (f32, f32) {
+        let l_ms = l_ms.clamp(cal.bbd_min_ms, cal.bbd_max_ms);
+        let r_ms = r_ms.clamp(cal.bbd_min_ms, cal.bbd_max_ms);
 
         let max_s = (self.buf_l.len() - 4) as f32;
         let target_l = (l_ms * 0.001 * self.sr).clamp(2.0, max_s);
@@ -149,7 +159,7 @@ impl BbdDelay {
         let wet_l = Self::read_interp(&self.buf_l, self.write_idx, self.smooth_time_l + mod_l);
         let wet_r = Self::read_interp(&self.buf_r, self.write_idx, self.smooth_time_r + mod_r);
 
-        let fb = feedback.clamp(0.0, 0.98);
+        let [fb_l, fb_r] = feedback.map(|f| f.clamp(0.0, 0.98));
         let sat = cal.bbd_feedback_sat.max(0.1);
         let inv_sat = 1.0 / sat;
 
@@ -160,12 +170,12 @@ impl BbdDelay {
         let (write_l, write_r) = if ping_pong {
             // Ping-Pong feeds mono-summed input into Left, then bounces L -> R -> L.
             let mono_in = 0.5 * (in_l + in_r);
-            let wl = tanh_approx((mono_in + damp_r * fb) * sat) * inv_sat;
-            let wr = tanh_approx((damp_l * fb) * sat) * inv_sat;
+            let wl = tanh_approx((mono_in + damp_r * fb_r) * sat) * inv_sat;
+            let wr = tanh_approx((damp_l * fb_l) * sat) * inv_sat;
             (wl, wr)
         } else {
-            let wl = tanh_approx((in_l + damp_l * fb) * sat) * inv_sat;
-            let wr = tanh_approx((in_r + damp_r * fb) * sat) * inv_sat;
+            let wl = tanh_approx((in_l + damp_l * fb_l) * sat) * inv_sat;
+            let wr = tanh_approx((in_r + damp_r * fb_r) * sat) * inv_sat;
             (wl, wr)
         };
 
@@ -176,9 +186,7 @@ impl BbdDelay {
         let wet_peak = wet_l.abs().max(wet_r.abs());
         self.tail_energy = self.tail_energy * 0.9995 + wet_peak * 0.0005;
 
-        let m = mix.clamp(0.0, 1.0);
-        let dry = 1.0 - m;
-        (in_l * dry + wet_l * m, in_r * dry + wet_r * m)
+        (wet_l, wet_r)
     }
 }
 
