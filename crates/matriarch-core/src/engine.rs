@@ -325,6 +325,8 @@ pub struct Engine {
     // Last oscillator/noise outputs for audio-rate patchbay feedback
     last_osc_out: [f32; 4],
     last_noise_out: f32,
+    /// The Modulation LFO's last sample.
+    last_lfo: f32,
     // Peak tracker for sleep detection & voice loudness reporting
     out_peak: f32,
 
@@ -378,6 +380,7 @@ impl Engine {
             delay: BbdDelay::new(sr, &cal),
             last_osc_out: [0.0; 4],
             last_noise_out: 0.0,
+            last_lfo: 0.0,
             out_peak: 0.0,
             modular: Modular::new(&settings),
             seq: Sequencer::default(),
@@ -637,6 +640,7 @@ impl Engine {
         self.delay.reset();
         self.last_osc_out = [0.0; 4];
         self.last_noise_out = 0.0;
+        self.last_lfo = 0.0;
         self.out_peak = 0.0;
         self.modular = Modular::new(&self.settings);
         self.seq.release(-1);
@@ -849,6 +853,12 @@ impl Engine {
         self.voices.iter().filter_map(move |v| v.note.filter(|n| !n.is_own()).map(|n| (n, loudness)))
     }
 
+    /// How bright the rate lights of the Modulation LFO and the Utilities LFO are now, `0.0..=1.0`: the LFO's wave, the
+    /// Utilities' triangle.
+    pub fn lfo_lights(&self) -> [f32; 2] {
+        [(0.5 + 0.5 * self.last_lfo).clamp(0.0, 1.0), 2.0 * (self.modular.util_phase - 0.5).abs()]
+    }
+
     /// Whether the synth (envelopes + BBD delay tail) is silent and can sleep.
     pub fn quiet(&self) -> bool {
         !self.any_gated()
@@ -978,14 +988,19 @@ impl Engine {
         y
     }
 
-    /// The Utilities LFO: triangle and square.
-    fn tick_util_lfo(&mut self, knob_hz: f32) {
+    fn advance_util_lfo(&mut self, knob_hz: f32, frames: usize) {
         let m = &mut self.modular;
         let rate = (knob_hz * volts_to_ratio(m.cv(JackIn::UtilRate))).clamp(UTIL_LFO_SWEEP.low, UTIL_LFO_MAX_HZ);
-        m.util_phase += rate / self.sr;
+        m.util_phase += rate / self.sr * frames as f32;
         if m.util_phase >= 1.0 {
-            m.util_phase -= 1.0;
+            m.util_phase -= (m.util_phase as u32) as f32;
         }
+    }
+
+    /// The Utilities LFO: triangle and square.
+    fn tick_util_lfo(&mut self, knob_hz: f32) {
+        self.advance_util_lfo(knob_hz, 1);
+        let m = &mut self.modular;
         m.volts.set(JackOut::UtilTriangle, (4.0 * (m.util_phase - 0.5).abs() - 1.0) * AUDIO_V);
         m.volts.set(JackOut::UtilSquare, if m.util_phase < 0.5 { AUDIO_V } else { -AUDIO_V });
     }
@@ -1162,6 +1177,7 @@ impl Engine {
             }
             let Playing { oscs: osc_targets, velocity_gain: vel_gain, kb_cv } = playing;
             let lfo_val = if PANEL { self.tick_lfo() } else { self.lfo.tick(self.settings.lfo_rate_hz) };
+            self.last_lfo = lfo_val;
             if PANEL {
                 if util_used {
                     self.tick_util_lfo(util_hz);
@@ -1364,6 +1380,10 @@ impl Engine {
         }
 
         self.out_peak = block_peak;
+        if !(PANEL && util_used) {
+            // It runs on for its light, a block at a time.
+            self.advance_util_lfo(util_hz, frames);
+        }
 
         if self.modular.own_gate(1) || self.settings.panel.vca_mode == VcaMode::Drone {
             // The amp envelope no longer says when a note is over: the host's notes end as they are let go, and the
@@ -1726,6 +1746,28 @@ mod tests {
         s.panel.cables[JackIn::UtilRate as usize] = JackOut::Atten1;
         s.panel.attenuators[0] = 1.0;
         assert!((hz(&listen(s, JackOut::UtilTriangle, 48_000)) - 620.0).abs() < 2.0);
+    }
+
+    #[test]
+    fn the_rate_lights_follow_their_lfos() {
+        let util = |hz| UTIL_LFO_SWEEP.knob(hz);
+        let blinks = |s: Settings, light: usize| {
+            let mut eng = Engine::new(48_000.0, s);
+            let lit: std::vec::Vec<f32> = (0..750)
+                .map(|_| {
+                    render(&mut eng, 128);
+                    eng.lfo_lights()[light]
+                })
+                .collect();
+            assert!(lit.iter().all(|x| (0.0..=1.0).contains(x)) && lit.iter().any(|x| *x > 0.95) && lit.iter().any(|x| *x < 0.05));
+            (1..lit.len()).filter(|&i| lit[i - 1] < 0.5 && lit[i] >= 0.5).count()
+        };
+        // Two seconds, with nothing played and nothing patched to the Utilities, then with its output in use.
+        for cables in [&[][..], &[(JackOut::UtilTriangle, JackIn::Atten3In)]] {
+            let mut s = Settings { lfo_rate_hz: 4.0, panel: cabled(cables), ..Settings::default() };
+            s.panel.util_lfo_rate = util(3.0);
+            assert!((7..=9).contains(&blinks(s, 0)) && (5..=7).contains(&blinks(s, 1)), "{cables:?}");
+        }
     }
 
     #[test]

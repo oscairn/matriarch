@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Integration tests for `oscairn-matriarch` through its `clap_entry`, verifying zero audio-thread
 //! allocations, paraphony, dual ladder filter modes, patchbay overrides, BBD delay, state round-trip,
-//! `oscairn.voice-budget`, and `Layouts/matriarch.json` validation.
+//! `oscairn.voice-budget`, the LFO lights' feeds, and `Layouts/matriarch.json` validation.
 
+use oscairn_matriarch::lights::{FeedInfo, WidgetData, EXTENSION, FEEDS};
 use oscairn_matriarch::{clap_entry, id, Matriarch};
 use oscairn_matriarch_core::{JackIn, JackOut};
 use oscairn_plugin::clap_sys::ext::params::{clap_plugin_params, CLAP_EXT_PARAMS, CLAP_PARAM_RESCAN_VALUES};
@@ -159,7 +160,7 @@ fn offers_required_clap_and_oscairn_extensions() {
         // SAFETY: querying extension presence on a live plugin.
         assert!(unsafe { r.h.extension::<u8>(name.to_bytes_with_nul()) }.is_some(), "{name:?}");
     }
-    for name in [sys::OSCAIRN_EXT_VOICE_BUDGET.as_slice(), sys::OSCAIRN_EXT_MEMORY] {
+    for name in [sys::OSCAIRN_EXT_VOICE_BUDGET.as_slice(), sys::OSCAIRN_EXT_MEMORY, EXTENSION.to_bytes_with_nul()] {
         // SAFETY: querying extension presence on a live plugin.
         assert!(unsafe { r.h.extension::<u8>(name) }.is_some());
     }
@@ -168,9 +169,20 @@ fn offers_required_clap_and_oscairn_extensions() {
 #[test]
 fn layout_passes_host_check_and_exposes_every_parameter() {
     let text = std::fs::read_to_string(Path::new(ROOT).join("Layouts/matriarch.json")).unwrap();
-    let of = |p: &Param| oscairn_layout::Param { id: p.id, name: p.name.into(), module: p.module.into(), stepped: p.is_stepped(), ..Default::default() };
+    let field = |f: u32| ["", "", "attack", "", "decay", "sustain", "release"][f as usize].to_owned();
+    let of = |p: &Param| oscairn_layout::Param {
+        id: p.id,
+        name: p.name.into(),
+        module: p.module.into(),
+        field: field(p.hint.field),
+        index: p.hint.index.into(),
+        stepped: p.is_stepped(),
+        hidden: false,
+        view: p.hint.view.into(),
+    };
     let params: Vec<_> = Matriarch::PARAMS.iter().map(of).collect();
     oscairn_layout::check(text.as_bytes(), "matriarch.json", &params).unwrap();
+    let drawn = oscairn_layout::read(text.as_bytes(), "matriarch.json", &params).unwrap();
 
     let layout: Value = serde_json::from_str(&text).unwrap();
     assert!(layout["screen"]["min"]["width"].as_u64() <= Some(640));
@@ -196,20 +208,44 @@ fn layout_passes_host_check_and_exposes_every_parameter() {
         ]
     );
     // The rear panel and the patchbay show jacks again; every other page is a parameter's own.
-    let shown = |pages: &[Value]| -> Vec<u32> {
-        let elements = pages.iter().flat_map(|p| p["elements"].as_array().unwrap());
-        let mut ids: Vec<u32> = elements.filter_map(|e| e["parameter"]["id"].as_u64()).map(|i| i as u32).collect();
+    let shown = |pages: &[oscairn_layout::LayoutPage]| -> Vec<u32> {
+        let mut ids: Vec<u32> = pages.iter().flat_map(|p| &p.items).map(|i| params[i.param].id).collect();
         ids.sort_unstable();
         ids
     };
     let slots = id::PATCH1_SRC..=id::PATCH4_AMT;
     let expected: Vec<u32> = Matriarch::PARAMS.iter().map(|p| p.id).collect();
-    assert_eq!(shown(&pages[..10]), expected.iter().copied().filter(|i| !slots.contains(i)).collect::<Vec<_>>());
-    assert_eq!(shown(&pages[11..]), expected.iter().copied().filter(|&i| slots.contains(&i) || i >= id::JACKS).collect::<Vec<_>>());
+    assert_eq!(shown(&drawn.pages[..10]), expected.iter().copied().filter(|i| !slots.contains(i)).collect::<Vec<_>>());
+    assert_eq!(shown(&drawn.pages[11..]), expected.iter().copied().filter(|&i| slots.contains(&i) || i >= id::JACKS).collect::<Vec<_>>());
+
+    // Every jack, wherever it is shown, is a patch jack with the outputs in the panel's sections.
+    let groups = [
+        ("Modulation", JackOut::LfoWave),
+        ("Utilities", JackOut::UtilTriangle),
+        ("Oscillators", JackOut::Osc1),
+        ("Mixer / Filters", JackOut::Mix),
+        ("Envelopes", JackOut::FilterEnv),
+        ("Delay / Arp", JackOut::Delay1),
+        ("Keyboard / Rear", JackOut::KbCv),
+    ]
+    .map(|(label, first)| (label.to_owned(), first as i64));
+    for item in drawn.pages.iter().flat_map(|p| &p.items) {
+        assert_eq!(item.widget == "patch-jack", params[item.param].id >= id::JACKS, "{}", params[item.param].name);
+    }
+    assert!(drawn.jacks.iter().all(|j| j.groups == groups && j.dead == Some(JackOut::DeadPatch as i64)));
+
+    let leds: Vec<_> = drawn.pages.iter().flat_map(|p| p.leds.iter().map(|l| (p.title.as_str(), l.feed.as_str()))).collect();
+    assert_eq!(leds, [("Modulation", FEEDS[0]), ("Utilities 1", FEEDS[1]), ("Utilities 2", FEEDS[1])]);
+
+    // Both envelopes are whole, so the host draws a curve for each.
+    for view in [1, 2] {
+        let stages: Vec<_> = params.iter().filter(|p| p.view == view).map(|p| p.field.as_str()).collect();
+        assert_eq!(stages, ["attack", "decay", "sustain", "release"]);
+    }
 
     for page in pages {
-        let places: Vec<[u64; 4]> =
-            page["elements"].as_array().unwrap().iter().map(|e| ["x", "y", "w", "h"].map(|k| e["place"][k].as_u64().unwrap())).collect();
+        let placed = page["elements"].as_array().unwrap().iter().filter(|e| e["element"] != "view");
+        let places: Vec<[u64; 4]> = placed.map(|e| ["x", "y", "w", "h"].map(|k| e["place"][k].as_u64().unwrap())).collect();
         for (i, a) in places.iter().enumerate() {
             for b in &places[..i] {
                 let apart = |k: usize| a[k] + a[k + 2] <= b[k] || b[k] + b[k + 2] <= a[k];
@@ -217,6 +253,50 @@ fn layout_passes_host_check_and_exposes_every_parameter() {
             }
         }
     }
+}
+
+#[test]
+fn the_rate_lights_blink_with_nothing_played_and_only_while_they_are_read() {
+    let mut r = Rig::new();
+    let set = |id, value| Send::Param { time: 0, id, value };
+    assert!(r.block(&[set(id::LFO_RATE, 4.0), set(id::UTIL_LFO_RATE, Matriarch::text_to_value(id::UTIL_LFO_RATE, "2 Hz").unwrap())]).1);
+    let read = |r: &Rig, feed: u32| {
+        // SAFETY: the live plugin's own table for this id, with room for the one number asked for.
+        unsafe {
+            let table = r.h.extension::<WidgetData>(EXTENSION.to_bytes_with_nul()).unwrap();
+            let mut level = f32::NAN;
+            let n = table.feed_read.unwrap()(r.h.plugin(), feed, &mut level, 1);
+            (n == 1).then_some(level)
+        }
+    };
+    // SAFETY: as read; all zeros are a valid FeedInfo.
+    unsafe {
+        let table = r.h.extension::<WidgetData>(EXTENSION.to_bytes_with_nul()).unwrap();
+        assert_eq!(table.feed_count.unwrap()(r.h.plugin()), FEEDS.len() as u32);
+        let mut info: FeedInfo = std::mem::zeroed();
+        for (i, name) in FEEDS.iter().enumerate() {
+            assert!(table.feed.unwrap()(r.h.plugin(), i as u32, &mut info));
+            assert_eq!((info.id, CStr::from_ptr(info.name.as_ptr()).to_str().unwrap(), info.max_length, info.follows), (i as u32, *name, 1, 0));
+        }
+        assert!(!table.feed.unwrap()(r.h.plugin(), FEEDS.len() as u32, &mut info));
+    }
+    assert_eq!(read(&r, FEEDS.len() as u32), None);
+
+    // Two seconds, read about 30 times in each.
+    let mut lit = [vec![], vec![]];
+    for _ in 0..60 {
+        for (feed, lit) in lit.iter_mut().enumerate() {
+            lit.push(read(&r, feed as u32).unwrap());
+        }
+        let (peak, sleeps, _) = r.blocks(12);
+        assert!(peak == 0.0 && !sleeps, "silent, and awake while its lights are read");
+    }
+    let blinks = lit.map(|lit| {
+        assert!(lit.iter().all(|x| (0.0..=1.0).contains(x)));
+        lit.windows(2).filter(|w| w[0] < 0.5 && w[1] >= 0.5).count()
+    });
+    assert!((7..=9).contains(&blinks[0]) && (3..=5).contains(&blinks[1]), "{blinks:?}");
+    assert!(r.blocks(400).1, "it sleeps once nobody reads them");
 }
 
 /// The jacks' numbers are in saved states: a new jack goes at the end of its list.

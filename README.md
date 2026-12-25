@@ -13,7 +13,7 @@ Semi-modular 4-voice paraphonic analog synthesizer plugin (`org.oscairn.matriarc
   - **Normalled Semi-Modular Patchbay** (`Patchbay`, fixed 16-cord capacity, zero allocations) where patching a cord into a destination cleanly overrides its normalled internal route.
   - **Panel jacks** (`jacks`): the 61 input jacks each take any of 42 outputs or a dead patch, with the hardware's normals, plus the Utilities (high-pass filter, three attenuators, two mults, second LFO), VCA modes and an **arpeggiator** and a **256-step sequencer** with clock, swing, hold and tap tempo (`arp`, `seq`). [docs/overview.md](docs/overview.md) lists them all.
   - **Hardware Calibration (`Calibration`)**: structured analog curve parameters ready to drop in measurements from a physical Moog Matriarch.
-- **`crates/matriarch-clap`** (`oscairn-matriarch`): CLAP instrument plugin built on `oscairn-plugin`, with `oscairn.voice-budget`, pitch bend, mod wheel, aftertouch, sustain and expression pedals, deterministic state save/load, `Layouts/matriarch.json` (a page for each section of the panel, its jacks inline), and `tools/release/init_library.py`.
+- **`crates/matriarch-clap`** (`oscairn-matriarch`): CLAP instrument plugin built on `oscairn-plugin`, with `oscairn.voice-budget`, pitch bend, mod wheel, aftertouch, sustain and expression pedals, deterministic state save/load, `Layouts/matriarch.json` (a page for each section of the panel, its jacks inline, envelopes to drag and lights that blink with the two LFOs through `oscairn.widget-data`), and `tools/release/init_library.py`.
 
 ## Build & Test
 
