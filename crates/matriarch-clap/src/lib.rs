@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Oscairn Matriarch as a CLAP instrument on the Oscairn plugin SDK: panel parameters,
-//! patch jacks and patchbay slots, paraphonic notes, the arpeggiator, pitch bend, mod wheel, aftertouch, pedals,
+//! patch jacks and patchbay slots, paraphonic notes, the arpeggiator and step sequencer, pitch bend, mod wheel,
+//! aftertouch, pedals,
 //! `oscairn.voice-budget`, and deterministic state save/load around `oscairn-matriarch-core`.
 
 use oscairn_matriarch_core::params::{Sweep, ARP_DIVISIONS, HPF_SWEEP, LFO_RANGES, UTIL_LFO_SWEEP};
+use oscairn_matriarch_core::seq::{SEQ_STEPS, STEP_NOTES};
 use oscairn_matriarch_core::{
-    ArpMode, BbdDelay, Calibration, Engine, FilterRouting, JackIn, JackOut, LfoShape, OscOctave, OscSettings, OscWaveform, Panel, ParaphonyMode, PatchCord,
-    PatchDest, PatchSource, PitchAssign, Settings, TrigMode, VcaMode, MAX_PATCH_CORDS,
+    ArpMode, ArpSource, BbdDelay, Calibration, Engine, FilterRouting, JackIn, JackOut, LfoShape, OscOctave, OscSettings, OscWaveform, Panel, ParaphonyMode,
+    PatchCord, PatchDest, PatchSource, PitchAssign, Sequence, Sequencer, Settings, Step, TrigMode, VcaMode, MAX_PATCH_CORDS,
 };
 use oscairn_plugin::clap_sys::entry::clap_plugin_entry;
 use oscairn_plugin::clap_sys::events::{CLAP_NOTE_EXPRESSION_PRESSURE, CLAP_NOTE_EXPRESSION_TUNING, CLAP_NOTE_EXPRESSION_VOLUME, CLAP_TRANSPORT_HAS_TEMPO};
+use oscairn_plugin::clap_sys::ext::params::CLAP_PARAM_RESCAN_VALUES;
 use oscairn_plugin::sys::oscairn_role::{OSCAIRN_ROLE_CUTOFF, OSCAIRN_ROLE_LEVEL, OSCAIRN_ROLE_RESONANCE};
 use oscairn_plugin::{
     write_state, AudioPort, Block, Class, Descriptor, Event, Factory, Host, Memory, Note, NotePort, Param, Params, Plugin, Status, VoiceContext, VoiceNote,
@@ -145,6 +148,16 @@ pub mod id {
     pub const PARALLEL_VCF_1: u32 = 115;
     pub const FINE_TUNE: u32 = 116;
     pub const DELAY_SYNC: u32 = 117;
+
+    // Sequencer
+    pub const ARP_SOURCE: u32 = 120;
+    pub const SEQ_LENGTH: u32 = 121;
+    // Buttons that act on being set to On and go back to Off by themselves.
+    pub const SEQ_REST: u32 = 122;
+    pub const SEQ_TIE: u32 = 123;
+    pub const SEQ_RATCHET: u32 = 124;
+    pub const SEQ_CLEAR: u32 = 125;
+    pub const TAP_TEMPO: u32 = 126;
 
     /// The input jacks: this and [`JackIn`](oscairn_matriarch_core::JackIn)'s number.
     pub const JACKS: u32 = 200;
@@ -291,6 +304,14 @@ const PANEL: &[Param] = &[
     Param::new(id::PARALLEL_VCF_1, "Parallel VCF 1", 0.0, 1.0, 0.0).labels(&["Low Pass", "High Pass"]).module("Filter").priority(88),
     Param::new(id::FINE_TUNE, "Fine Tune", -1.0, 1.0, 0.0).unit("st").module("Play").priority(89),
     Param::new(id::DELAY_SYNC, "Delay Sync", 0.0, 1.0, 0.0).labels(&OFF_ON).module("Delay").priority(90),
+    // Sequencer
+    Param::new(id::ARP_SOURCE, "Arp/Seq Mode", 0.0, 2.0, 0.0).labels(&ArpSource::NAMES).module("Arp").priority(91),
+    Param::new(id::SEQ_LENGTH, "Seq Length", 1.0, SEQ_STEPS as f64, SEQ_STEPS as f64).stepped().module("Arp").priority(92),
+    Param::new(id::SEQ_REST, "Seq Rest", 0.0, 1.0, 0.0).labels(&OFF_ON).module("Arp").priority(93),
+    Param::new(id::SEQ_TIE, "Seq Tie", 0.0, 1.0, 0.0).labels(&OFF_ON).module("Arp").priority(94),
+    Param::new(id::SEQ_RATCHET, "Seq Ratchet", 0.0, 1.0, 0.0).labels(&OFF_ON).module("Arp").priority(95),
+    Param::new(id::SEQ_CLEAR, "Seq Clear", 0.0, 1.0, 0.0).labels(&OFF_ON).module("Arp").priority(96),
+    Param::new(id::TAP_TEMPO, "Tap Tempo", 0.0, 1.0, 0.0).labels(&OFF_ON).module("Arp").priority(97),
 ];
 const PANEL_COUNT: usize = PANEL.len();
 static ALL_PARAMS: [Param; PANEL_COUNT + JackIn::COUNT] = {
@@ -321,8 +342,50 @@ fn sweep(id: u32) -> Option<Sweep> {
 }
 
 pub struct Matriarch {
+    host: Host,
     engine: Option<Box<Engine>>,
     voice_limit: usize,
+    /// The engine's while there is none, for the next one to go on with.
+    settings: Settings,
+    seq: Sequencer,
+}
+
+/// The sequence in a state's body, which is empty with no sequence: a format number, the step count (u16), then each
+/// step's note count, tie (0 or 1), ratchet, velocity and four keys. The saved numbers are the engine's own.
+const SEQUENCE_FORMAT: u8 = 1;
+const STEP_BYTES: usize = 4 + STEP_NOTES;
+
+fn sequence_bytes(sequence: &Sequence) -> Vec<u8> {
+    let steps = sequence.steps();
+    if steps.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![SEQUENCE_FORMAT];
+    out.extend_from_slice(&(steps.len() as u16).to_le_bytes());
+    for s in steps {
+        out.extend_from_slice(&[s.count, u8::from(s.tie), s.ratchet, s.velocity]);
+        out.extend_from_slice(&s.keys);
+    }
+    out
+}
+
+fn sequence_from(body: &[u8]) -> Result<Sequence, String> {
+    let mut sequence = Sequence::new();
+    let Some((&format, rest)) = body.split_first() else { return Ok(sequence) };
+    if format != SEQUENCE_FORMAT {
+        return Err(format!("sequence format {format} is not one this build reads ({SEQUENCE_FORMAT})"));
+    }
+    let Some((&[low, high], steps)) = rest.split_first_chunk() else { return Err("sequence cut short".into()) };
+    if steps.len() != usize::from(u16::from_le_bytes([low, high])) * STEP_BYTES {
+        return Err("sequence of the wrong length".into());
+    }
+    for s in steps.chunks_exact(STEP_BYTES) {
+        let step = Step { count: s[0], tie: s[1] != 0, ratchet: s[2], velocity: s[3], keys: [s[4], s[5], s[6], s[7]] };
+        if !sequence.push(step) {
+            return Err("a step the sequencer cannot hold".into());
+        }
+    }
+    Ok(sequence)
 }
 
 /// `tempo`: the host's, in BPM, for an arpeggiator that follows it.
@@ -427,6 +490,8 @@ fn settings_from(params: &Params, tempo: Option<f32>) -> Settings {
             arp_division: p(id::ARP_DIVISION) as u8,
             arp_swing: p(id::ARP_SWING),
             arp_gate: p(id::ARP_GATE),
+            arp_source: ArpSource::from_value(p(id::ARP_SOURCE)),
+            seq_length: p(id::SEQ_LENGTH) as u16,
             lfo_range: p(id::LFO_RANGE) as u8,
             lfo_second_set: on(id::LFO_SHAPE_SET),
             lfo_pitch_assign: PitchAssign::from_value(p(id::LFO_PITCH_ASSIGN)),
@@ -459,10 +524,34 @@ fn end(block: &mut Block, note: oscairn_matriarch_core::Note, at: usize) {
 }
 
 impl Matriarch {
+    fn sequencer(&self) -> &Sequencer {
+        self.engine.as_ref().map_or(&self.seq, |e| e.sequencer())
+    }
+
     fn current(&mut self, block: &Block) -> Option<&mut Engine> {
         let engine = self.engine.as_deref_mut()?;
         engine.set(settings_from(block.params(), tempo(block)));
         Some(engine)
+    }
+
+    /// Acts on a button and lets it go, so that a control that toggles presses it each time.
+    fn press(&mut self, button: u32, block: &Block) {
+        block.params().set(button, 0.0);
+        self.host.request_callback();
+        let Some(engine) = self.current(block) else { return };
+        match button {
+            id::SEQ_REST => engine.record_rest(),
+            id::SEQ_TIE => engine.record_tie(),
+            id::SEQ_RATCHET => engine.record_ratchet(),
+            id::SEQ_CLEAR => engine.clear_sequence(),
+            // The host's tempo, when the clock follows it, takes the taps' place.
+            id::TAP_TEMPO if block.param(id::ARP_CLOCK) < 0.5 || tempo(block).is_none() => {
+                if let Some(bpm) = engine.tap_tempo() {
+                    block.params().set(id::ARP_RATE, f64::from(bpm));
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -488,8 +577,8 @@ impl Plugin for Matriarch {
     const VOICE_BUDGET: bool = true;
     const HONORS_VOLUME: bool = true;
 
-    fn new(_host: Host) -> Self {
-        Self { engine: None, voice_limit: 0 }
+    fn new(host: Host) -> Self {
+        Self { host, engine: None, voice_limit: 0, settings: Settings::default(), seq: Sequencer::default() }
     }
 
     fn accepts_rate(rate: f64) -> bool {
@@ -497,13 +586,22 @@ impl Plugin for Matriarch {
     }
 
     fn activate(&mut self, rate: f64, _max_frames: u32) {
-        let mut engine = Box::new(Engine::new(rate as f32, Settings::default()));
+        let mut engine = Box::new(Engine::new(rate as f32, self.settings));
         engine.set_voice_limit(self.voice_limit);
+        engine.set_sequencer(self.seq);
         self.engine = Some(engine);
     }
 
     fn deactivate(&mut self) {
-        self.engine = None;
+        if let Some(engine) = self.engine.take() {
+            self.settings = *engine.settings();
+            self.seq = *engine.sequencer();
+        }
+    }
+
+    /// A button went back to Off, or Tap set the rate.
+    fn on_main_thread(&mut self) {
+        self.host.rescan_params(CLAP_PARAM_RESCAN_VALUES);
     }
 
     fn reset(&mut self) {
@@ -513,6 +611,12 @@ impl Plugin for Matriarch {
     }
 
     fn event(&mut self, event: &Event, block: &mut Block) {
+        if let Event::Param { id: button @ id::SEQ_REST..=id::TAP_TEMPO, value, note: Note::ANY } = *event {
+            if value >= 0.5 {
+                self.press(button, block);
+            }
+            return;
+        }
         let Some(engine) = self.current(block) else {
             return;
         };
@@ -572,19 +676,19 @@ impl Plugin for Matriarch {
     }
 
     fn status(&self, _input_silent: bool) -> Status {
-        if self.engine.as_ref().is_none_or(|e| e.quiet()) {
+        if self.engine.as_ref().is_none_or(|e| e.quiet() && !e.tapping()) {
             Status::Sleep
         } else {
             Status::Continue
         }
     }
 
-    /// The crate's own format, naming the later parameters only when they are off their defaults: a state from 0.1.x
-    /// saves as the same bytes.
+    /// The crate's own format, naming the later parameters only when they are off their defaults, and with a body only
+    /// when there is a sequence: a state from 0.1.x saves as the same bytes.
     fn save_state(&self, params: &Params, out: &mut Vec<u8>) -> bool {
         let named = |&(i, p): &(usize, &Param)| p.id < id::FIRST_LATER || params.at(i) != p.default;
         let values = Self::PARAMS.iter().enumerate().filter(named).map(|(i, p)| (p.id, params.at(i)));
-        *out = write_state(Self::STATE_VERSION, values, &[]);
+        *out = write_state(Self::STATE_VERSION, values, &sequence_bytes(&self.sequencer().sequence));
         true
     }
 
@@ -607,7 +711,11 @@ impl Plugin for Matriarch {
         }
     }
 
-    fn load(&mut self, _version: u32, _body: &[u8], _params: &Params) -> Result<(), String> {
+    fn load(&mut self, _version: u32, body: &[u8], _params: &Params) -> Result<(), String> {
+        self.seq = Sequencer::new(sequence_from(body)?);
+        if let Some(engine) = &mut self.engine {
+            engine.set_sequencer(self.seq);
+        }
         Ok(())
     }
 

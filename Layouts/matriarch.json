@@ -26,11 +26,18 @@
     {"element": "knob", "label": "Rate", "parameter": {"id": 94}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
     {"element": "knob", "label": "Swing", "parameter": {"id": 96}, "place": {"x": 4, "y": 2, "w": 4, "h": 2}},
     {"element": "knob", "label": "Gate Length", "parameter": {"id": 97}, "place": {"x": 8, "y": 2, "w": 4, "h": 2}},
+    {"element": "button", "label": "Tap Tempo", "parameter": {"id": 126}, "place": {"x": 12, "y": 2, "w": 4, "h": 2}},
     {"element": "list", "label": "Arp Rate In", "parameter": {"id": 200}, "place": {"x": 0, "y": 4, "w": 4, "h": 2}},
     {"element": "list", "label": "Clock In", "parameter": {"id": 201}, "place": {"x": 4, "y": 4, "w": 4, "h": 2}},
     {"element": "list", "label": "Arp On/Off In", "parameter": {"id": 202}, "place": {"x": 8, "y": 4, "w": 4, "h": 2}},
     {"element": "list", "label": "Arp Reset In", "parameter": {"id": 203}, "place": {"x": 12, "y": 4, "w": 4, "h": 2}},
-    {"element": "label", "text": "Outputs: Arp CV, Arp Vel, Arp Gate, Clock", "place": {"x": 0, "y": 6, "w": 16, "h": 1}}
+    {"element": "list", "label": "Mode", "parameter": {"id": 120}, "place": {"x": 0, "y": 6, "w": 8, "h": 1}},
+    {"element": "stepper", "label": "Seq Length", "parameter": {"id": 121}, "place": {"x": 8, "y": 6, "w": 8, "h": 1}},
+    {"element": "button", "label": "Rest", "parameter": {"id": 122}, "place": {"x": 0, "y": 7, "w": 4, "h": 1}},
+    {"element": "button", "label": "Tie", "parameter": {"id": 123}, "place": {"x": 4, "y": 7, "w": 4, "h": 1}},
+    {"element": "button", "label": "Ratchet", "parameter": {"id": 124}, "place": {"x": 8, "y": 7, "w": 4, "h": 1}},
+    {"element": "button", "label": "Clear", "parameter": {"id": 125}, "place": {"x": 12, "y": 7, "w": 4, "h": 1}},
+    {"element": "label", "text": "Outputs: Arp CV, Arp Vel, Arp Gate, Clock", "place": {"x": 0, "y": 8, "w": 16, "h": 1}}
    ]
   },
   {

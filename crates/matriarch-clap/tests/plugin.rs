@@ -5,7 +5,7 @@
 
 use oscairn_matriarch::{clap_entry, id, Matriarch};
 use oscairn_matriarch_core::{JackIn, JackOut};
-use oscairn_plugin::clap_sys::ext::params::{clap_plugin_params, CLAP_EXT_PARAMS};
+use oscairn_plugin::clap_sys::ext::params::{clap_plugin_params, CLAP_EXT_PARAMS, CLAP_PARAM_RESCAN_VALUES};
 use oscairn_plugin::clap_sys::process::CLAP_PROCESS_SLEEP;
 use oscairn_plugin::testing::{Harness, NoteEnd, Send};
 use oscairn_plugin::{sys, Param, Plugin};
@@ -243,6 +243,75 @@ fn a_state_names_a_later_control_only_when_it_is_used() {
     // An old state opened over it puts them back.
     assert!(b.h.load(&plain));
     assert_eq!((b.value(jack), b.h.save().unwrap()), (0.0, plain));
+}
+
+#[test]
+fn a_recorded_sequence_is_in_the_state_and_plays_from_it() {
+    let set = |id, value| Send::Param { time: 0, id, value };
+    let mut a = Rig::new();
+    let plain = a.h.save().unwrap();
+    a.block(&[set(id::DELAY_MIX, 0.0), set(id::AMP_RELEASE, 0.01), set(id::ARP_SOURCE, 2.0)]);
+    let empty = a.h.save().unwrap();
+    a.block(&[on(1, 60, 0.8), on(2, 64, 0.8), on(3, 67, 0.8), on(4, 71, 0.8)]);
+    a.block(&[off(1, 60), off(2, 64), off(3, 67), off(4, 71), set(id::SEQ_RATCHET, 1.0), set(id::SEQ_RATCHET, 1.0), set(id::SEQ_TIE, 1.0)]);
+    a.block(&[set(id::SEQ_REST, 1.0), on(5, 62, 0.5), off(5, 62)]);
+    for button in id::SEQ_REST..=id::TAP_TEMPO {
+        assert_eq!(a.value(button), 0.0, "a button goes back by itself");
+    }
+    // Activated again in the middle of recording, it goes on where it was.
+    // SAFETY: CLAP's order of calls on a live plugin, on this thread.
+    unsafe {
+        let p = a.h.plugin();
+        p.stop_processing.unwrap()(p);
+        p.deactivate.unwrap()(p);
+        assert!(p.activate.unwrap()(p, 48_000.0, 1, FRAMES as u32) && p.start_processing.unwrap()(p));
+    }
+    a.block(&[on(6, 63, 0.5), off(6, 63)]);
+    let saved = a.h.save().unwrap();
+    assert_eq!(saved.len(), empty.len() + 3 + 5 * 8);
+    assert_eq!(saved[empty.len()..][..11], [1, 5, 0, 4, 0, 3, 102, 60, 64, 67, 71]);
+    assert_eq!(saved[empty.len() + 11..], [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 64, 62, 0, 0, 0, 1, 0, 1, 64, 63, 0, 0, 0]);
+
+    let mut b = Rig::new();
+    assert!(b.h.load(&saved));
+    assert_eq!(b.h.save().unwrap(), saved);
+    let play = [set(id::ARP_SOURCE, 1.0), set(id::ARP_PLAY, 1.0)];
+    b.block(&play);
+    assert!(b.blocks(400).0 < 1e-4, "nothing plays with no key");
+    b.block(&[on(9, 60, 0.8)]);
+    let steps: Vec<f32> = (0..4).map(|_| b.blocks(47).0).collect();
+    assert!(steps[0] > 0.02 && steps[3] > 0.02, "{steps:?}");
+    // A state of a damaged or a later sequence is refused and changes nothing; one without a sequence takes it out.
+    let body = empty.len();
+    for (at, value) in [(body, 2), (body + 1, 4), (body + 3, 5), (body + 5, 0), (body + 5, 9), (body + 7, 128)] {
+        let mut bad = saved.clone();
+        bad[at] = value;
+        assert!(!b.h.load(&bad), "byte {at}");
+    }
+    b.block(&[set(id::ARP_SOURCE, 2.0), set(id::ARP_PLAY, 0.0)]);
+    assert_eq!(b.h.save().unwrap(), saved);
+    assert!(b.h.load(&plain));
+    assert_eq!(b.h.save().unwrap(), plain);
+}
+
+#[test]
+fn tap_tempo_sets_the_rate() {
+    let tap = Send::Param { time: 0, id: id::TAP_TEMPO, value: 1.0 };
+    let mut r = Rig::new();
+    r.block(&[tap]);
+    assert_eq!((r.value(id::ARP_RATE), r.value(id::TAP_TEMPO)), (120.0, 0.0));
+    for _ in 0..3 {
+        // 250 blocks of 128 frames: two thirds of a second.
+        assert!(!r.blocks(249).1, "it stays awake to count");
+        r.block(&[tap]);
+        assert!((r.value(id::ARP_RATE) - 90.0).abs() < 1e-3, "{}", r.value(id::ARP_RATE));
+    }
+    assert!(r.blocks(1_200).1, "it sleeps when no tap follows");
+    assert_eq!(r.h.main_thread(), CLAP_PARAM_RESCAN_VALUES, "the host hears of the new rate");
+    let saved = r.h.save().unwrap();
+    let mut b = Rig::new();
+    assert!(b.h.load(&saved));
+    assert!((b.value(id::ARP_RATE) - 90.0).abs() < 1e-3);
 }
 
 #[test]
