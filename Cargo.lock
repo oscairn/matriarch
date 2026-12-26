@@ -40,7 +40,7 @@ source = "git+https://github.com/oscairn/oscairn?rev=31c4f84fad6ed69b76015e869ed
 
 [[package]]
 name = "oscairn-matriarch"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "oscairn-layout",
  "oscairn-matriarch-core",
@@ -50,7 +50,7 @@ dependencies = [
 
 [[package]]
 name = "oscairn-matriarch-core"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "va-dsp",
 ]
