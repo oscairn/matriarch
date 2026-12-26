@@ -36,7 +36,7 @@ dependencies = [
 [[package]]
 name = "oscairn-layout"
 version = "0.1.0"
-source = "git+https://github.com/oscairn/oscairn?rev=ac2c4a1be0791c0f791375b712e9bdee87d19014#ac2c4a1be0791c0f791375b712e9bdee87d19014"
+source = "git+https://github.com/oscairn/oscairn?rev=31c4f84fad6ed69b76015e869ed516cb50c4ca80#31c4f84fad6ed69b76015e869ed516cb50c4ca80"
 
 [[package]]
 name = "oscairn-matriarch"

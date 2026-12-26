@@ -13,12 +13,18 @@ use oscairn_matriarch_core::{
 use oscairn_plugin::clap_sys::entry::clap_plugin_entry;
 use oscairn_plugin::clap_sys::events::{CLAP_NOTE_EXPRESSION_PRESSURE, CLAP_NOTE_EXPRESSION_TUNING, CLAP_NOTE_EXPRESSION_VOLUME, CLAP_TRANSPORT_HAS_TEMPO};
 use oscairn_plugin::clap_sys::ext::params::CLAP_PARAM_RESCAN_VALUES;
+use oscairn_plugin::sys::oscairn_field::{OSCAIRN_FIELD_ATTACK, OSCAIRN_FIELD_DECAY, OSCAIRN_FIELD_RELEASE, OSCAIRN_FIELD_SUSTAIN};
 use oscairn_plugin::sys::oscairn_role::{OSCAIRN_ROLE_CUTOFF, OSCAIRN_ROLE_LEVEL, OSCAIRN_ROLE_RESONANCE};
+use oscairn_plugin::sys::oscairn_widget::OSCAIRN_WIDGET_KNOB;
 use oscairn_plugin::{
     write_state, AudioPort, Block, Class, Descriptor, Event, Factory, Host, Memory, Note, NotePort, Param, Params, Plugin, Status, VoiceContext, VoiceNote,
     CLAP_VERSION,
 };
 use std::ffi::{c_char, c_void, CStr};
+use std::sync::Arc;
+
+pub mod lights;
+use lights::Lights;
 
 /// Stable CLAP parameter IDs for Oscairn Matriarch.
 pub mod id {
@@ -195,6 +201,10 @@ const fn jack_module(jack: JackIn) -> &'static str {
 const ARP_STEPS: [&str; ARP_DIVISIONS.len()] = names(&ARP_DIVISIONS);
 const LFO_RANGE_NAMES: [&str; LFO_RANGES.len()] = names(&LFO_RANGES);
 
+/// The rich views the host draws as a curve to drag.
+const FILTER_ENVELOPE: u32 = 1;
+const AMP_ENVELOPE: u32 = 2;
+
 /// The controls: every parameter but the jacks.
 const PANEL: &[Param] = &[
     // Play & Global
@@ -238,15 +248,47 @@ const PANEL: &[Param] = &[
     Param::new(id::FILTER_ENV_AMT, "Filter Env Amt", -1.0, 1.0, 0.45).module("Filter").priority(9),
     Param::new(id::KB_TRACK, "KB Track", 0.0, 1.0, 0.5).module("Filter").priority(26),
     // Filter EG
-    Param::new(id::FILTER_ATTACK, "Filter Attack", 0.001, 10.0, 0.01).unit("s").module("Filter EG").priority(19),
-    Param::new(id::FILTER_DECAY, "Filter Decay", 0.001, 10.0, 0.35).unit("s").module("Filter EG").priority(20),
-    Param::new(id::FILTER_SUSTAIN, "Filter Sustain", 0.0, 1.0, 0.35).module("Filter EG").priority(21),
-    Param::new(id::FILTER_RELEASE, "Filter Release", 0.001, 10.0, 0.4).unit("s").module("Filter EG").priority(22),
+    Param::new(id::FILTER_ATTACK, "Filter Attack", 0.001, 10.0, 0.01).unit("s").module("Filter EG").priority(19).widget(OSCAIRN_WIDGET_KNOB).view(
+        FILTER_ENVELOPE,
+        OSCAIRN_FIELD_ATTACK,
+        0,
+    ),
+    Param::new(id::FILTER_DECAY, "Filter Decay", 0.001, 10.0, 0.35).unit("s").module("Filter EG").priority(20).widget(OSCAIRN_WIDGET_KNOB).view(
+        FILTER_ENVELOPE,
+        OSCAIRN_FIELD_DECAY,
+        0,
+    ),
+    Param::new(id::FILTER_SUSTAIN, "Filter Sustain", 0.0, 1.0, 0.35).module("Filter EG").priority(21).widget(OSCAIRN_WIDGET_KNOB).view(
+        FILTER_ENVELOPE,
+        OSCAIRN_FIELD_SUSTAIN,
+        0,
+    ),
+    Param::new(id::FILTER_RELEASE, "Filter Release", 0.001, 10.0, 0.4).unit("s").module("Filter EG").priority(22).widget(OSCAIRN_WIDGET_KNOB).view(
+        FILTER_ENVELOPE,
+        OSCAIRN_FIELD_RELEASE,
+        0,
+    ),
     // Amp EG
-    Param::new(id::AMP_ATTACK, "Amp Attack", 0.001, 10.0, 0.005).unit("s").module("Amp EG").priority(23),
-    Param::new(id::AMP_DECAY, "Amp Decay", 0.001, 10.0, 0.25).unit("s").module("Amp EG").priority(24),
-    Param::new(id::AMP_SUSTAIN, "Amp Sustain", 0.0, 1.0, 0.8).module("Amp EG").priority(27),
-    Param::new(id::AMP_RELEASE, "Amp Release", 0.001, 10.0, 0.35).unit("s").module("Amp EG").priority(28),
+    Param::new(id::AMP_ATTACK, "Amp Attack", 0.001, 10.0, 0.005).unit("s").module("Amp EG").priority(23).widget(OSCAIRN_WIDGET_KNOB).view(
+        AMP_ENVELOPE,
+        OSCAIRN_FIELD_ATTACK,
+        0,
+    ),
+    Param::new(id::AMP_DECAY, "Amp Decay", 0.001, 10.0, 0.25).unit("s").module("Amp EG").priority(24).widget(OSCAIRN_WIDGET_KNOB).view(
+        AMP_ENVELOPE,
+        OSCAIRN_FIELD_DECAY,
+        0,
+    ),
+    Param::new(id::AMP_SUSTAIN, "Amp Sustain", 0.0, 1.0, 0.8).module("Amp EG").priority(27).widget(OSCAIRN_WIDGET_KNOB).view(
+        AMP_ENVELOPE,
+        OSCAIRN_FIELD_SUSTAIN,
+        0,
+    ),
+    Param::new(id::AMP_RELEASE, "Amp Release", 0.001, 10.0, 0.35).unit("s").module("Amp EG").priority(28).widget(OSCAIRN_WIDGET_KNOB).view(
+        AMP_ENVELOPE,
+        OSCAIRN_FIELD_RELEASE,
+        0,
+    ),
     // Modulation LFO
     Param::new(id::LFO_RATE, "LFO Rate", 0.05, 30.0, 3.5).unit("Hz").module("LFO").priority(43),
     Param::new(id::LFO_SHAPE, "LFO Shape", 0.0, 4.0, 0.0).labels(&LfoShape::NAMES).module("LFO").priority(44),
@@ -348,6 +390,7 @@ pub struct Matriarch {
     /// The engine's while there is none, for the next one to go on with.
     settings: Settings,
     seq: Sequencer,
+    lights: Arc<Lights>,
 }
 
 /// The sequence in a state's body, which is empty with no sequence: a format number, the step count (u16), then each
@@ -578,7 +621,7 @@ impl Plugin for Matriarch {
     const HONORS_VOLUME: bool = true;
 
     fn new(host: Host) -> Self {
-        Self { host, engine: None, voice_limit: 0, settings: Settings::default(), seq: Sequencer::default() }
+        Self { host, engine: None, voice_limit: 0, settings: Settings::default(), seq: Sequencer::default(), lights: Lights::new(host) }
     }
 
     fn accepts_rate(rate: f64) -> bool {
@@ -670,13 +713,15 @@ impl Plugin for Matriarch {
                 }
             });
         }
+        let levels = engine.lfo_lights();
+        self.lights.publish(levels, frames);
         for n in &over[..count] {
             end(block, *n, frames);
         }
     }
 
     fn status(&self, _input_silent: bool) -> Status {
-        if self.engine.as_ref().is_none_or(|e| e.quiet() && !e.tapping()) {
+        if self.engine.as_ref().is_none_or(|e| e.quiet() && !e.tapping()) && !self.lights.watched() {
             Status::Sleep
         } else {
             Status::Continue
@@ -757,11 +802,11 @@ impl Plugin for Matriarch {
     }
 }
 
-static FACTORY: Factory = Factory::new(&[Class::of::<Matriarch>()]);
+pub(crate) static FACTORY: Factory = Factory::new(&[Class::of::<Matriarch>()]);
 
 unsafe extern "C" fn get_factory(id: *const c_char) -> *const c_void {
     // SAFETY: the host passes a NUL-terminated factory id.
-    unsafe { FACTORY.get(id) }
+    unsafe { lights::factory(id) }
 }
 
 /// The CLAP entry point.
