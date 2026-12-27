@@ -6,8 +6,6 @@
 //! and real-time audio threads.
 #![no_std]
 
-extern crate alloc;
-
 pub mod arp;
 pub mod calibration;
 pub mod delay;
@@ -26,3 +24,7 @@ pub use params::{
 };
 pub use patchbay::{PatchCord, PatchDest, PatchSignals, PatchSource, Patchbay, MAX_PATCH_CORDS};
 pub use seq::{Sequence, Sequencer, Step};
+pub use va_dsp::bbd::BbdParams;
+pub use va_dsp::cp3::{Cp3Mixer, Cp3Params};
+pub use va_dsp::drift::AnalogDrift;
+pub use va_dsp::ladder::AnalogLadder;
