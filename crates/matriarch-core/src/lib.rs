@@ -6,29 +6,25 @@
 //! and real-time audio threads.
 #![no_std]
 
-extern crate alloc;
-
 pub mod arp;
 pub mod calibration;
-pub mod cp3;
 pub mod delay;
-pub mod drift;
 pub mod engine;
 pub mod jacks;
-pub mod ladder;
 pub mod params;
 pub mod patchbay;
 pub mod seq;
 
 pub use calibration::Calibration;
-pub use cp3::{Cp3Mixer, Cp3Params};
 pub use delay::BbdDelay;
-pub use drift::AnalogDrift;
 pub use engine::{Engine, Note, MAX_VOICES};
 pub use jacks::{JackIn, JackOut};
-pub use ladder::AnalogLadder;
 pub use params::{
     ArpMode, ArpSource, FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, Panel, ParaphonyMode, PitchAssign, Settings, TrigMode, VcaMode,
 };
 pub use patchbay::{PatchCord, PatchDest, PatchSignals, PatchSource, Patchbay, MAX_PATCH_CORDS};
 pub use seq::{Sequence, Sequencer, Step};
+pub use va_dsp::bbd::BbdParams;
+pub use va_dsp::cp3::{Cp3Mixer, Cp3Params};
+pub use va_dsp::drift::AnalogDrift;
+pub use va_dsp::ladder::AnalogLadder;

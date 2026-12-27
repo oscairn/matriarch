@@ -7,7 +7,8 @@
 //! measurements from a physical Moog Matriarch can replace the defaults cleanly without touching
 //! DSP topology.
 
-use crate::cp3::Cp3Params;
+use va_dsp::bbd::BbdParams;
+use va_dsp::cp3::Cp3Params;
 
 /// Analog component calibration parameters for the Matriarch engine.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -159,6 +160,25 @@ impl Calibration {
     #[inline]
     pub const fn cp3_params(&self) -> Cp3Params {
         Cp3Params { asym_pos: self.cp3_asym_pos, asym_neg: self.cp3_asym_neg, makeup_slope: self.cp3_makeup_slope }
+    }
+
+    /// Extracts [`BbdParams`] for the stereo MN3005 analog BBD delay.
+    #[inline]
+    pub const fn bbd_params(&self) -> BbdParams {
+        BbdParams {
+            clock_bw_hz_ms: self.bbd_clock_bw_hz_ms,
+            lpf_min_hz: self.bbd_lpf_min_hz,
+            lpf_max_hz: self.bbd_lpf_max_hz,
+            hpf_hz: self.bbd_hpf_hz,
+            first_echo_damp: self.bbd_first_echo_damp,
+            mod_depth_ms: self.bbd_mod_depth_ms,
+            mod_rate_hz: self.bbd_mod_rate_hz,
+            jitter_depth_ms: self.bbd_jitter_depth_ms,
+            feedback_sat: self.bbd_feedback_sat,
+            compander_asym: self.bbd_compander_asym,
+            min_ms: self.bbd_min_ms,
+            max_ms: self.bbd_max_ms,
+        }
     }
 
     /// Maps normalized resonance `[0, 1]` through the calibrated knob taper to internal ladder
