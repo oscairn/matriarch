@@ -3,8 +3,11 @@
 
 use crate::arp::{Arp, ArpControl, Hit, ARP_KEYS};
 use crate::calibration::Calibration;
+use crate::cp3::Cp3Mixer;
 use crate::delay::BbdDelay;
+use crate::drift::AnalogDrift;
 use crate::jacks::{attenuate, JackIn, JackOut, Routing, Volts};
+use crate::ladder::AnalogLadder;
 use crate::params::{
     ArpSource, FilterRouting, LfoShape, OscWaveform, Panel, PitchAssign, Settings, TrigMode, VcaMode, ARP_DIVISIONS, HPF_SWEEP, LFO_MAX_HZ, LFO_RANGES,
     UTIL_LFO_MAX_HZ, UTIL_LFO_SWEEP,
@@ -12,11 +15,10 @@ use crate::params::{
 use crate::patchbay::{PatchDest, PatchSignals, Patchbay};
 use crate::seq::{Sequencer, TapTempo};
 use va_dsp::env::{Adsr, EnvStage};
-use va_dsp::filter::{LadderFilter, LadderMode, OnePole};
+use va_dsp::filter::{LadderMode, OnePole};
 use va_dsp::lfo::Lfo;
 use va_dsp::math::{one_pole, F32};
 use va_dsp::osc::{NoiseGen, OscWave, Oscillator};
-use va_dsp::saturator::FilterSaturator;
 use va_dsp::tuning::{db_to_gain, midi_to_hz};
 
 /// Maximum paraphonic voices (matching Matriarch's 4-voice paraphony).
@@ -302,17 +304,18 @@ pub struct Engine {
     pitch_bend: f32,
     mod_wheel: f32,
 
-    // 4 Analog VCOs + Glide + Noise
+    // 4 Analog VCOs + Glide + Thermal Drift + Noise
     oscs: [Oscillator; 4],
     osc_pitch: [f32; 4],
+    drift: AnalogDrift,
     noise: NoiseGen,
 
-    // CP3-style asymmetric mixer saturator
-    cp3: FilterSaturator,
+    // CP3-style asymmetric transistor mixer saturator (1st-order ADAA)
+    cp3: Cp3Mixer,
 
-    // Dual 24 dB Transistor Ladder Filters
-    filter1: LadderFilter,
-    filter2: LadderFilter,
+    // Dual 24 dB Nonlinear Transistor Ladder Filters
+    filter1: AnalogLadder,
+    filter2: AnalogLadder,
 
     // Dual ADSR Envelopes & Modulation LFO
     filter_env: Adsr,
@@ -346,12 +349,14 @@ impl Engine {
 
     pub fn with_calibration(sample_rate: f32, settings: Settings, cal: Calibration) -> Self {
         let sr = sample_rate.max(8_000.0);
-        let mut filter1 = LadderFilter::new(sr);
-        let mut filter2 = LadderFilter::new(sr);
+        let mut filter1 = AnalogLadder::new(sr);
+        let mut filter2 = AnalogLadder::new(sr);
         filter1.set_drive(cal.ladder_drive);
         filter1.set_compensation(cal.ladder_comp);
+        filter1.set_saturation(cal.ladder_stage_sat, cal.ladder_fb_sat);
         filter2.set_drive(cal.ladder_drive);
         filter2.set_compensation(cal.ladder_comp);
+        filter2.set_saturation(cal.ladder_stage_sat, cal.ladder_fb_sat);
 
         let mut engine = Self {
             sr,
@@ -370,8 +375,9 @@ impl Engine {
             mod_wheel: 0.0,
             oscs: [Oscillator::new(sr), Oscillator::new(sr), Oscillator::new(sr), Oscillator::new(sr)],
             osc_pitch: [60.0; 4],
+            drift: AnalogDrift::new(sr),
             noise: NoiseGen::new(0x4D41_5452),
-            cp3: FilterSaturator::new(f64::from(sr)),
+            cp3: Cp3Mixer::new(f64::from(sr)),
             filter1,
             filter2,
             filter_env: Adsr::new(sr),
@@ -402,8 +408,10 @@ impl Engine {
         self.cal = cal;
         self.filter1.set_drive(cal.ladder_drive);
         self.filter1.set_compensation(cal.ladder_comp);
+        self.filter1.set_saturation(cal.ladder_stage_sat, cal.ladder_fb_sat);
         self.filter2.set_drive(cal.ladder_drive);
         self.filter2.set_compensation(cal.ladder_comp);
+        self.filter2.set_saturation(cal.ladder_stage_sat, cal.ladder_fb_sat);
         self.delay.update_calibration(&cal);
         self.apply_settings();
     }
@@ -447,6 +455,7 @@ impl Engine {
         for osc in &mut self.oscs {
             osc.set_sample_rate(self.sr);
         }
+        self.drift.set_sample_rate(self.sr);
         self.cp3.set_sample_rate(f64::from(self.sr));
         self.filter1.set_sample_rate(self.sr);
         self.filter2.set_sample_rate(self.sr);
@@ -630,6 +639,7 @@ impl Engine {
             osc.reset(0.0);
         }
         self.osc_pitch = [60.0; 4];
+        self.drift.reset();
         self.noise.reset();
         self.cp3.reset();
         self.filter1.reset();
@@ -1165,6 +1175,10 @@ impl Engine {
         }
         level_sum += self.settings.noise_level;
         let cp3_drive = self.cal.cp3_base_drive + self.settings.cp3_drive * self.cal.cp3_drive_scale + (level_sum - 1.0).max(0.0) * 1.2;
+        let cp3_params = self.cal.cp3_params();
+        let thermal_st = self.cal.osc_thermal_drift_cents * 0.01;
+        let [cut_tol1, cut_tol2] = self.cal.filter_cutoff_tol;
+        let [res_tol1, res_tol2] = self.cal.filter_res_tol;
         let mut playing = self.playing();
 
         let mut block_peak = 0.0f32;
@@ -1172,6 +1186,7 @@ impl Engine {
         for i in 0..frames {
             self.smoothed.follow(&target, smooth_k);
             let Smoothed { cutoff_hz, res1, res2, delay_mix, gain } = self.smoothed;
+            let thermal = self.drift.tick();
             if PANEL && self.tick_arp(on_end) {
                 playing = self.playing();
             }
@@ -1243,8 +1258,14 @@ impl Engine {
                 }
                 let pw = (width + pw_sum * 0.42).clamp(0.05, 0.95);
                 let use_pulse = (pw - 0.5).abs() > 1e-3;
-                let mut midi =
-                    self.osc_pitch[o] + cfg.octave.semitones() + tune_st + bend_st + lfo_pitch_cv * 2.0 + extra_pitch + self.cal.osc_drift_cents[o] * 0.01;
+                let mut midi = self.osc_pitch[o]
+                    + cfg.octave.semitones()
+                    + tune_st
+                    + bend_st
+                    + lfo_pitch_cv * 2.0
+                    + extra_pitch
+                    + self.cal.osc_drift_cents[o] * 0.01
+                    + thermal[o] * thermal_st;
                 if PANEL {
                     midi += pitch_volts * 12.0;
                 }
@@ -1294,10 +1315,10 @@ impl Engine {
             self.last_osc_out = osc_outs;
             self.last_noise_out = noise_y;
 
-            // --- CP3-style Mixer Saturation ---
-            let cp3_out = self.cp3.tick(mix, cp3_drive) * self.cal.cp3_headroom;
+            // --- CP3-style Asymmetric Transistor Mixer Saturation ---
+            let cp3_out = self.cp3.tick(mix, cp3_drive, cp3_params) * self.cal.cp3_headroom;
 
-            // --- Dual 24 dB Ladder Filters ---
+            // --- Dual 24 dB Nonlinear Ladder Filters (with subtle analog component tolerance) ---
             let mut env_amount = self.settings.filter_env_amount;
             // The cutoff inputs add 1 V/octave to the knobs; the second is normalled to the first.
             let mut cutoff_volts = [0.0f32; 2];
@@ -1313,17 +1334,18 @@ impl Engine {
             let cut2_cv = self.patchbay.eval(PatchDest::Cutoff2In, &signals, norm_cut);
 
             let kb_oct = kb_cv * self.settings.kb_track;
-            let f1_hz =
-                (cutoff_hz * (kb_oct + cut1_cv * self.cal.cutoff_cv_octaves + cutoff_volts[0]).exp2_()).clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
+            let f1_hz = (cutoff_hz * cut_tol1 * (kb_oct + cut1_cv * self.cal.cutoff_cv_octaves + cutoff_volts[0]).exp2_())
+                .clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
             let f2_hz = (cutoff_hz
+                * cut_tol2
                 * (kb_oct + self.settings.filter_spacing_st * (1.0 / 12.0) + cut2_cv * self.cal.cutoff_cv_octaves + cutoff_volts[1]).exp2_())
             .clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
 
             let in1 = if PANEL { self.modular.audio(JackIn::Vcf1In, cp3_out) } else { cp3_out };
-            let y1 = self.filter1.tick(in1, f1_hz, res1);
+            let y1 = self.filter1.tick(in1, f1_hz, res1 * res_tol1);
             let normal2 = if self.settings.filter_routing == FilterRouting::SeriesHpLp { y1 } else { cp3_out };
             let in2 = if PANEL { self.modular.audio(JackIn::Vcf2In, normal2) } else { normal2 };
-            let y2 = self.filter2.tick(in2, f2_hz, res2);
+            let y2 = self.filter2.tick(in2, f2_hz, res2 * res_tol2);
             let (mut filt_l, mut filt_r) = match self.settings.filter_routing {
                 FilterRouting::StereoLpLp => (y1, y2),
                 FilterRouting::SeriesHpLp => (y2, y2),
@@ -1810,9 +1832,10 @@ mod tests {
     #[test]
     fn a_cable_in_cutoff_2_breaks_its_normal_from_cutoff_1() {
         let plain = play(dry(), 9_600);
-        assert!(plain[0] == plain[1]);
+        // Subtle per-filter analog tolerance gives natural stereo width in Stereo LP/LP.
+        assert!(plain[0] != plain[1], "per-filter analog tolerance should differentiate VCF1 and VCF2");
         let both = play(Settings { panel: cabled(&[(JackOut::LfoWave, JackIn::Cutoff1)]), ..dry() }, 9_600);
-        assert!(both[0] != plain[0] && both[0] == both[1], "cutoff 1's cable reaches both filters");
+        assert!(both[0] != plain[0] && both[1] != plain[1], "cutoff 1's cable reaches both filters");
         for cable in [JackOut::DeadPatch, JackOut::KbAftertouch] {
             let one = play(Settings { panel: cabled(&[(JackOut::LfoWave, JackIn::Cutoff1), (cable, JackIn::Cutoff2)]), ..dry() }, 9_600);
             assert!(one[0] == both[0] && one[1] == plain[1], "{cable:?}: filter 2 no longer follows it");

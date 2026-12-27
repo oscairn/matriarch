@@ -10,17 +10,23 @@ extern crate alloc;
 
 pub mod arp;
 pub mod calibration;
+pub mod cp3;
 pub mod delay;
+pub mod drift;
 pub mod engine;
 pub mod jacks;
+pub mod ladder;
 pub mod params;
 pub mod patchbay;
 pub mod seq;
 
 pub use calibration::Calibration;
+pub use cp3::{Cp3Mixer, Cp3Params};
 pub use delay::BbdDelay;
+pub use drift::AnalogDrift;
 pub use engine::{Engine, Note, MAX_VOICES};
 pub use jacks::{JackIn, JackOut};
+pub use ladder::AnalogLadder;
 pub use params::{
     ArpMode, ArpSource, FilterRouting, LfoShape, OscOctave, OscSettings, OscWaveform, Panel, ParaphonyMode, PitchAssign, Settings, TrigMode, VcaMode,
 };
