@@ -1,18 +1,58 @@
 {
  "format": "oscairn.layout",
- "version": 1,
+ "version": 2,
  "screen": {
   "mode": "full",
   "min": {
-   "width": 640,
-   "height": 340
+   "width": 960,
+   "height": 540
   },
   "grid": {
    "columns": 16,
-   "rows": 40
+   "rows": 20
   }
  },
  "pages": [
+  {
+   "id": "overview",
+   "title": "Overview",
+   "elements": [
+    {
+     "element": "widget",
+     "label": "Signal Flow",
+     "source": "widgets/signal-flow.slint",
+     "component": "SignalFlow",
+     "api": 1,
+     "parameters": [
+      {"id": 1}, {"id": 4},
+      {"id": 10}, {"id": 12}, {"id": 13}, {"id": 17}, {"id": 18}, {"id": 22}, {"id": 23}, {"id": 27},
+      {"id": 28}, {"id": 29},
+      {"id": 30}, {"id": 31}, {"id": 32}, {"id": 33}, {"id": 34}, {"id": 35}, {"id": 115},
+      {"id": 64}, {"id": 60}, {"id": 61}, {"id": 62}, {"id": 63}, {"id": 117},
+      {"id": 109}, {"id": 47}
+     ],
+     "fallback": [
+      {"element": "knob", "label": "Osc 1 Level", "parameter": {"id": 12}, "place": {"x": 0, "y": 0, "w": 4, "h": 2}},
+      {"element": "knob", "label": "Osc 2 Level", "parameter": {"id": 17}, "place": {"x": 4, "y": 0, "w": 4, "h": 2}},
+      {"element": "knob", "label": "CP3 Drive", "parameter": {"id": 29}, "place": {"x": 8, "y": 0, "w": 4, "h": 2}},
+      {"element": "knob", "label": "Cutoff", "parameter": {"id": 31}, "place": {"x": 12, "y": 0, "w": 4, "h": 2}},
+      {"element": "knob", "label": "Spacing", "parameter": {"id": 32}, "place": {"x": 0, "y": 2, "w": 4, "h": 2}},
+      {"element": "knob", "label": "Resonance 1", "parameter": {"id": 33}, "place": {"x": 4, "y": 2, "w": 4, "h": 2}},
+      {"element": "knob", "label": "Delay Time", "parameter": {"id": 60}, "place": {"x": 8, "y": 2, "w": 4, "h": 2}},
+      {"element": "knob", "label": "Delay Mix", "parameter": {"id": 63}, "place": {"x": 12, "y": 2, "w": 4, "h": 2}}
+     ],
+     "place": {"x": 0, "y": 0, "w": 16, "h": 6}
+    },
+    {"element": "knob", "label": "Cutoff", "parameter": {"id": 31}, "place": {"x": 0, "y": 6, "w": 4, "h": 1}},
+    {"element": "knob", "label": "Spacing", "parameter": {"id": 32}, "place": {"x": 4, "y": 6, "w": 4, "h": 1}},
+    {"element": "knob", "label": "Resonance 1", "parameter": {"id": 33}, "place": {"x": 8, "y": 6, "w": 4, "h": 1}},
+    {"element": "knob", "label": "Resonance 2", "parameter": {"id": 34}, "place": {"x": 12, "y": 6, "w": 4, "h": 1}},
+    {"element": "knob", "label": "Delay Time", "parameter": {"id": 60}, "place": {"x": 0, "y": 7, "w": 4, "h": 1}},
+    {"element": "knob", "label": "Feedback", "parameter": {"id": 62}, "place": {"x": 4, "y": 7, "w": 4, "h": 1}},
+    {"element": "knob", "label": "Delay Mix", "parameter": {"id": 63}, "place": {"x": 8, "y": 7, "w": 4, "h": 1}},
+    {"element": "slider", "label": "Volume", "parameter": {"id": 4}, "place": {"x": 12, "y": 7, "w": 4, "h": 1}}
+   ]
+  },
   {
    "id": "arp",
    "title": "Arp / Seq",

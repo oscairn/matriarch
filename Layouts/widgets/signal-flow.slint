@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Interactive Matriarch Signal Flow Overview (widget API 1):
+// 4-Osc + CP3 Mixer -> Dual 24dB Ladder Stereo Filter -> Stereo BBD Delay -> VCA & Out.
+import { OscairnWidget, Theme, Stop } from "@oscairn/widget-1.slint";
+import { Arrow, Drag, Bar, LadderCurve, BbdTapPlot } from "parts.slint";
+
+export component SignalFlow inherits OscairnWidget {
+    in property <[float]> values;
+    in property <[string]> texts;
+    in property <[int]> steps;
+    in property <int> focused: -1;
+    out property <[Stop]> stops: [
+        { x: 0.01, y: 0.06, w: 0.23, h: 0.16, label: "Osc 1 Level", kind: "value", index: 3 },
+        { x: 0.01, y: 0.23, w: 0.23, h: 0.16, label: "Osc 2 Level", kind: "value", index: 5 },
+        { x: 0.01, y: 0.40, w: 0.23, h: 0.16, label: "Osc 3 Level", kind: "value", index: 7 },
+        { x: 0.01, y: 0.57, w: 0.23, h: 0.16, label: "Osc 4 Level", kind: "value", index: 9 },
+        { x: 0.01, y: 0.75, w: 0.23, h: 0.20, label: "CP3 Drive", kind: "value", index: 11 },
+        { x: 0.26, y: 0.06, w: 0.17, h: 0.42, label: "Filter Cutoff", kind: "value", index: 13 },
+        { x: 0.44, y: 0.06, w: 0.17, h: 0.42, label: "Filter Spacing", kind: "value", index: 14 },
+        { x: 0.26, y: 0.50, w: 0.35, h: 0.44, label: "Resonance 1", kind: "value", index: 15 },
+        { x: 0.63, y: 0.06, w: 0.22, h: 0.30, label: "Delay Time", kind: "value", index: 20 },
+        { x: 0.63, y: 0.38, w: 0.22, h: 0.28, label: "Delay Feedback", kind: "value", index: 22 },
+        { x: 0.63, y: 0.68, w: 0.22, h: 0.26, label: "Delay Mix", kind: "value", index: 23 },
+        { x: 0.87, y: 0.06, w: 0.12, h: 0.88, label: "Volume", kind: "value", index: 1 }
+    ];
+    callback select(int); callback begin(int); callback set(int, float); callback end(int);
+
+    property <bool> compact: root.width < 700px || root.height < 270px;
+    property <bool> tight: root.width < 460px || root.height < 185px;
+    property <length> pad: compact ? 6px : 10px;
+    property <length> top: pad + (compact ? 0px : 24px);
+    property <length> bh: max(80px, root.height - top - pad);
+    property <length> bw: max(200px, root.width - 2 * pad);
+    property <length> ag: compact ? 10px : 16px;
+    property <length> uw: max(160px, bw - 3 * ag);
+    property <length> f1: tight ? max(9px, Theme.small * 0.74) : (compact ? max(10px, Theme.small * 0.82) : Theme.small * 0.92);
+    property <length> f0: tight ? max(8px, Theme.small * 0.66) : (compact ? max(9px, Theme.small * 0.72) : Theme.small * 0.80);
+
+    property <length> ow: uw * 0.245; property <length> ox: pad;
+    property <length> fw: uw * 0.365; property <length> fx: ox + ow + ag;
+    property <length> dw: uw * 0.255; property <length> dx: fx + fw + ag;
+    property <length> aw: uw * 0.135; property <length> ax: dx + dw + ag;
+
+    property <color> co1: Theme.accent;
+    property <color> co2: Theme.operators[1];
+    property <color> co3: Theme.positive;
+    property <color> co4: Theme.operators[3];
+    property <color> cf2: Theme.operators[2];
+    property <color> cdl: Theme.operators[4];
+
+    property <bool> vcf1-hp: (root.values[12] > 0.25 && root.values[12] < 0.75) || (root.values[12] >= 0.75 && root.values[18] > 0.5);
+    property <float> cut2: max(0.0, min(1.0, root.values[13] + (root.values[14] - 0.5) * 0.55));
+    property <bool> ping-pong: root.values[19] > 0.5;
+
+    Rectangle { width: 100%; height: 100%; background: Theme.background; border-radius: Theme.radius; border-width: Theme.hair; border-color: Theme.border.with-alpha(0.6); }
+
+    // Desktop status strip
+    Rectangle {
+        visible: !root.compact; x: root.pad; y: 4px; width: root.bw; height: 20px;
+        Rectangle {
+            x: 0; y: 1px; width: 136px; height: 18px; background: Theme.accent; border-radius: 3px;
+            Text { width: 100%; height: 100%; text: "org.oscairn.matriarch"; color: Theme.on-accent; font-size: root.f0; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        Rectangle {
+            x: 144px; y: 1px; width: 228px; height: 18px; background: Theme.positive.with-alpha(0.18); border-width: Theme.hair; border-color: Theme.positive.with-alpha(0.5); border-radius: 3px;
+            Text { width: 100%; height: 100%; text: root.texts[0] + " · " + root.texts[12] + " · " + root.texts[19]; color: Theme.positive; font-size: root.f0; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        Text { x: parent.width - 180px; width: 180px; height: 20px; text: "Drag any block to adjust"; color: Theme.muted; font-size: root.f0; horizontal-alignment: right; vertical-alignment: center; }
+    }
+
+    // Stage 1: 4 Oscillators + CP3 Mixer
+    for i in 5: Rectangle {
+        property <int> li: i == 0 ? 3 : (i == 1 ? 5 : (i == 2 ? 7 : (i == 3 ? 9 : 11)));
+        property <int> wi: i == 0 ? 2 : (i == 1 ? 4 : (i == 2 ? 6 : (i == 3 ? 8 : 10)));
+        property <color> c: i == 0 ? root.co1 : (i == 1 ? root.co2 : (i == 2 ? root.co3 : (i == 3 ? root.co4 : Theme.danger)));
+        property <length> gp: root.compact ? 3px : 5px;
+        property <length> ch: max(22px, (root.bh - 4 * gp) / 5);
+        x: root.ox; y: root.top + i * (ch + gp); width: root.ow; height: ch;
+        background: Theme.surface; border-radius: 4px; clip: true;
+        border-width: root.focused == i ? Theme.stroke : Theme.hair;
+        border-color: root.focused == i ? Theme.focus : c.with-alpha(0.65);
+        Rectangle { x: 0; y: 0; width: 3px; height: 100%; background: c; }
+        Text { x: 7px; y: 2px; width: parent.width * 0.48; height: root.f1 + 3px; text: i == 0 ? "OSC 1" : (i == 1 ? "OSC 2" : (i == 2 ? "OSC 3" : (i == 3 ? "OSC 4" : "CP3 MIX"))); color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
+        Text { x: parent.width * 0.44; y: 2px; width: parent.width * 0.56 - 5px; height: root.f1 + 3px; text: i < 4 ? root.texts[wi] : "Drv " + root.texts[11]; color: c; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+        Bar { x: 7px; y: parent.height - (root.compact ? 7px : 9px); width: max(12px, parent.width - 14px); height: root.compact ? 4px : 5px; val: root.values[li]; fill: c; track: Theme.raised; }
+        Drag { val: root.values[li]; hit => { root.select(i); root.begin(li); } moved-to(v) => { root.set(li, v); } done => { root.end(li); } }
+    }
+
+    Arrow { lx: root.ox + root.ow + 2px; ly: root.top + root.bh * 0.5; lw: root.ag - 4px; ink: Theme.muted; }
+    Arrow { lx: root.fx + root.fw + 2px; ly: root.top + root.bh * 0.5; lw: root.ag - 4px; ink: Theme.muted; }
+    Arrow { lx: root.dx + root.dw + 2px; ly: root.top + root.bh * 0.5; lw: root.ag - 4px; ink: Theme.muted; }
+
+    // Stage 2: Dual 24 dB Ladder Stereo Filter
+    Rectangle {
+        property <length> fp: root.compact ? 5px : 7px;
+        property <length> hh: root.compact ? 16px : 20px;
+        property <length> cw: max(36px, (root.fw - 3 * fp) / 2);
+        property <length> ch: root.compact ? 44px : 60px;
+        property <length> gy: hh + ch + fp;
+        x: root.fx; y: root.top; width: root.fw; height: root.bh;
+        background: Theme.surface; border-radius: 4px; clip: true;
+        border-width: (root.focused >= 5 && root.focused <= 7) ? Theme.stroke : Theme.hair;
+        border-color: (root.focused >= 5 && root.focused <= 7) ? Theme.focus : Theme.border;
+        Text { x: fp; y: 2px; width: root.fw * 0.48; height: hh; text: root.tight ? "LADDER" : "DUAL LADDER"; color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
+        Text { x: root.fw * 0.44; y: 2px; width: root.fw * 0.56 - fp; height: hh; text: root.texts[12]; color: Theme.muted; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+
+        for f in 2: Rectangle {
+            property <int> pi: f == 0 ? 13 : 14;
+            property <int> ri: f == 0 ? 15 : 16;
+            property <color> fc: f == 0 ? root.co1 : root.cf2;
+            x: fp + f * (cw + fp); y: hh + 2px; width: cw; height: ch;
+            background: Theme.raised; border-radius: 3px; clip: true;
+            border-width: root.focused == (5 + f) ? Theme.stroke : Theme.hair;
+            border-color: root.focused == (5 + f) ? Theme.focus : fc.with-alpha(0.75);
+            Rectangle { x: 0; y: 0; width: 100%; height: 2px; background: fc; }
+            Text { x: 4px; y: 4px; width: parent.width * 0.48; height: root.f0 + 3px; text: f == 0 ? (root.vcf1-hp ? "VCF1 HP" : "VCF1 LP") : "VCF2 LP"; color: fc; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
+            Text { x: parent.width * 0.42; y: 4px; width: parent.width * 0.58 - 4px; height: root.f1 + 2px; text: root.texts[pi]; color: Theme.ink; font-size: root.f0; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
+            Bar { x: 4px; y: root.compact ? 20px : 26px; width: max(12px, parent.width - 8px); height: root.compact ? 4px : 5px; val: root.values[pi]; fill: fc; track: Theme.background; }
+            Text { x: 4px; y: parent.height - (root.compact ? 15px : 19px); width: parent.width - 8px; height: root.f0 + 3px; text: "Res " + root.texts[ri]; color: Theme.muted; font-size: root.f0; vertical-alignment: center; }
+            Drag { val: root.values[pi]; hit => { root.select(5 + f); root.begin(pi); } moved-to(v) => { root.set(pi, v); } done => { root.end(pi); } }
+        }
+
+        Rectangle {
+            x: fp; y: gy + 2px; width: max(20px, root.fw - 2 * fp); height: max(26px, root.bh - gy - fp - 2px);
+            background: Theme.background; border-radius: 3px; border-width: Theme.hair; border-color: Theme.border.with-alpha(0.6); clip: true;
+            Rectangle { x: 0; y: parent.height * 0.5; width: 100%; height: 1px; background: Theme.border.with-alpha(0.25); }
+            Rectangle { x: parent.width * 0.5; y: 0; width: 1px; height: 100%; background: Theme.border.with-alpha(0.25); }
+            LadderCurve { width: 100%; height: 100%; cut: root.values[13]; res: root.values[15]; highpass: root.vcf1-hp; stroke-col: root.co1; fill-col: root.co1.with-alpha(0.16); stroke-w: 2px; }
+            LadderCurve { width: 100%; height: 100%; cut: root.cut2; res: root.values[16]; highpass: false; stroke-col: root.cf2; fill-col: root.cf2.with-alpha(0.10); stroke-w: 1.5px; }
+            Text { visible: !root.tight; x: 4px; y: parent.height - 14px; width: parent.width - 8px; height: 12px; text: "Env " + root.texts[17]; color: Theme.muted; font-size: root.f0; vertical-alignment: center; }
+            Drag { val: root.values[15]; hit => { root.select(7); root.begin(15); } moved-to(v) => { root.set(15, v); } done => { root.end(15); } }
+        }
+    }
+
+    // Stage 3: Stereo BBD Analog Delay
+    Rectangle {
+        property <length> dp: root.compact ? 5px : 7px;
+        property <length> hh: root.compact ? 16px : 20px;
+        property <length> th: max(30px, (root.bh - hh - 3 * dp) * 0.44);
+        property <length> cy: hh + th + dp;
+        property <length> rh: max(18px, (root.bh - cy - 3 * dp) / 3);
+        x: root.dx; y: root.top; width: root.dw; height: root.bh;
+        background: Theme.surface; border-radius: 4px; clip: true;
+        border-width: (root.focused >= 8 && root.focused <= 10) ? Theme.stroke : Theme.hair;
+        border-color: (root.focused >= 8 && root.focused <= 10) ? Theme.focus : Theme.border;
+        Text { x: dp; y: 2px; width: root.dw * 0.52; height: hh; text: "BBD DELAY"; color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
+        Text { x: root.dw * 0.48; y: 2px; width: root.dw * 0.52 - dp; height: hh; text: root.texts[19]; color: root.cdl; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+
+        BbdTapPlot {
+            x: dp; y: hh + 2px; width: max(20px, root.dw - 2 * dp); height: th;
+            time: root.values[20]; spacing: root.values[21]; feedback: root.values[22];
+            ping-pong: root.ping-pong; compact: root.compact; font-sz: root.f0;
+            col-l: root.co1; col-r: root.cdl; bg: Theme.background;
+            border-col: Theme.border.with-alpha(0.6); border-w: Theme.hair;
+            hit => { root.select(8); root.begin(20); }
+            moved-to(v) => { root.set(20, v); }
+            done => { root.end(20); }
+        }
+
+        for d in 3: Rectangle {
+            property <int> pi: d == 0 ? 20 : (d == 1 ? 22 : 23);
+            property <color> dc: d == 0 ? root.co1 : (d == 1 ? root.cdl : Theme.positive);
+            x: dp; y: cy + d * (rh + dp * 0.6); width: max(20px, root.dw - 2 * dp); height: rh;
+            background: Theme.raised; border-radius: 3px; clip: true;
+            border-width: root.focused == (8 + d) ? Theme.stroke : Theme.hair;
+            border-color: root.focused == (8 + d) ? Theme.focus : dc.with-alpha(0.5);
+            Text { x: 4px; y: 1px; width: parent.width * 0.45; height: root.f0 + 3px; text: d == 0 ? "TIME" : (d == 1 ? "FDBK" : "MIX"); color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
+            Text { x: parent.width * 0.40; y: 1px; width: parent.width * 0.60 - 4px; height: root.f0 + 3px; text: root.texts[pi]; color: dc; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+            Bar { x: 4px; y: parent.height - 6px; width: max(10px, parent.width - 8px); height: 4px; val: root.values[pi]; fill: dc; track: Theme.background; }
+            Drag { val: root.values[pi]; hit => { root.select(8 + d); root.begin(pi); } moved-to(v) => { root.set(pi, v); } done => { root.end(pi); } }
+        }
+    }
+
+    // Stage 4: VCA & Output
+    Rectangle {
+        property <length> ap: root.compact ? 5px : 7px;
+        x: root.ax; y: root.top; width: root.aw; height: root.bh;
+        background: Theme.surface; border-radius: 4px; clip: true;
+        border-width: root.focused == 11 ? Theme.stroke : Theme.hair;
+        border-color: root.focused == 11 ? Theme.focus : Theme.positive.with-alpha(0.75);
+        Rectangle { x: 0; y: 0; width: 100%; height: 2px; background: Theme.positive; }
+        Text { x: ap; y: 4px; width: parent.width - 2 * ap; height: root.f1 + 3px; text: "VCA / OUT"; color: Theme.ink; font-size: root.f0; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        Text { x: ap; y: root.f1 + 10px; width: parent.width - 2 * ap; height: root.f0 + 3px; text: root.texts[25]; color: Theme.muted; font-size: root.f0; horizontal-alignment: center; vertical-alignment: center; }
+        Text { visible: !root.tight; x: ap; y: root.f1 + root.f0 + 16px; width: parent.width - 2 * ap; height: root.f0 + 3px; text: "Rel " + root.texts[26]; color: Theme.muted; font-size: root.f0; horizontal-alignment: center; vertical-alignment: center; }
+        Rectangle {
+            x: (parent.width - (root.compact ? 14px : 20px)) * 0.5;
+            y: root.tight ? 34px : 52px;
+            width: root.compact ? 14px : 20px;
+            height: max(20px, parent.height - (root.tight ? 58px : 82px));
+            background: Theme.raised; border-radius: 3px; clip: true;
+            Rectangle { x: 0; y: parent.height * (1.0 - max(0, min(1, root.values[1]))); width: 100%; height: parent.height * max(0, min(1, root.values[1])); background: Theme.positive; border-radius: 3px; }
+        }
+        Text { x: 3px; y: parent.height - 20px; width: parent.width - 6px; height: 16px; text: root.texts[1]; color: Theme.positive; font-size: root.f0; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        Drag { val: root.values[1]; hit => { root.select(11); root.begin(1); } moved-to(v) => { root.set(1, v); } done => { root.end(1); } }
+    }
+}

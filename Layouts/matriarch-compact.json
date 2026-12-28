@@ -1,0 +1,238 @@
+{
+ "format": "oscairn.layout",
+ "version": 2,
+ "screen": {
+  "mode": "compact",
+  "min": {
+   "width": 480,
+   "height": 270
+  },
+  "grid": {
+   "columns": 12,
+   "rows": 7
+  }
+ },
+ "pages": [
+  {
+   "id": "overview",
+   "title": "Overview",
+   "elements": [
+    {
+     "element": "widget",
+     "label": "Signal Flow",
+     "source": "widgets/signal-flow.slint",
+     "component": "SignalFlow",
+     "api": 1,
+     "parameters": [
+      {"id": 1}, {"id": 4},
+      {"id": 10}, {"id": 12}, {"id": 13}, {"id": 17}, {"id": 18}, {"id": 22}, {"id": 23}, {"id": 27},
+      {"id": 28}, {"id": 29},
+      {"id": 30}, {"id": 31}, {"id": 32}, {"id": 33}, {"id": 34}, {"id": 35}, {"id": 115},
+      {"id": 64}, {"id": 60}, {"id": 61}, {"id": 62}, {"id": 63}, {"id": 117},
+      {"id": 109}, {"id": 47}
+     ],
+     "fallback": [
+      {"element": "knob", "label": "Osc 1 Level", "parameter": {"id": 12}, "place": {"x": 0, "y": 0, "w": 3, "h": 2}},
+      {"element": "knob", "label": "Osc 2 Level", "parameter": {"id": 17}, "place": {"x": 3, "y": 0, "w": 3, "h": 2}},
+      {"element": "knob", "label": "CP3 Drive", "parameter": {"id": 29}, "place": {"x": 6, "y": 0, "w": 3, "h": 2}},
+      {"element": "knob", "label": "Cutoff", "parameter": {"id": 31}, "place": {"x": 9, "y": 0, "w": 3, "h": 2}},
+      {"element": "knob", "label": "Spacing", "parameter": {"id": 32}, "place": {"x": 0, "y": 2, "w": 3, "h": 2}},
+      {"element": "knob", "label": "Resonance 1", "parameter": {"id": 33}, "place": {"x": 3, "y": 2, "w": 3, "h": 2}},
+      {"element": "knob", "label": "Delay Time", "parameter": {"id": 60}, "place": {"x": 6, "y": 2, "w": 3, "h": 2}},
+      {"element": "knob", "label": "Delay Mix", "parameter": {"id": 63}, "place": {"x": 9, "y": 2, "w": 3, "h": 2}}
+     ],
+     "place": {"x": 0, "y": 0, "w": 12, "h": 5}
+    },
+    {"element": "knob", "label": "Cutoff", "parameter": {"id": 31}, "place": {"x": 0, "y": 5, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Spacing", "parameter": {"id": 32}, "place": {"x": 3, "y": 5, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Delay Time", "parameter": {"id": 60}, "place": {"x": 6, "y": 5, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Delay Mix", "parameter": {"id": 63}, "place": {"x": 9, "y": 5, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Res 1", "parameter": {"id": 33}, "place": {"x": 0, "y": 6, "w": 3, "h": 1}},
+    {"element": "knob", "label": "CP3 Drive", "parameter": {"id": 29}, "place": {"x": 3, "y": 6, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Amp Rel", "parameter": {"id": 47}, "place": {"x": 6, "y": 6, "w": 3, "h": 1}},
+    {"element": "slider", "label": "Volume", "parameter": {"id": 4}, "place": {"x": 9, "y": 6, "w": 3, "h": 1}}
+   ]
+  },
+  {
+   "id": "osc",
+   "title": "Osc 1-4",
+   "elements": [
+    {"element": "list", "label": "Oct 1", "parameter": {"id": 11}, "place": {"x": 0, "y": 0, "w": 3, "h": 1}},
+    {"element": "list", "label": "Wave 1", "parameter": {"id": 10}, "place": {"x": 3, "y": 0, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Lvl 1", "parameter": {"id": 12}, "place": {"x": 6, "y": 0, "w": 3, "h": 1}},
+    {"element": "button", "label": "Sync On", "parameter": {"id": 114}, "place": {"x": 9, "y": 0, "w": 3, "h": 1}},
+    {"element": "list", "label": "Oct 2", "parameter": {"id": 14}, "place": {"x": 0, "y": 1, "w": 3, "h": 1}},
+    {"element": "list", "label": "Wave 2", "parameter": {"id": 13}, "place": {"x": 3, "y": 1, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Lvl 2", "parameter": {"id": 17}, "place": {"x": 6, "y": 1, "w": 3, "h": 1}},
+    {"element": "slider", "label": "Tune 2", "parameter": {"id": 15}, "place": {"x": 9, "y": 1, "w": 3, "h": 1}},
+    {"element": "list", "label": "Oct 3", "parameter": {"id": 19}, "place": {"x": 0, "y": 2, "w": 3, "h": 1}},
+    {"element": "list", "label": "Wave 3", "parameter": {"id": 18}, "place": {"x": 3, "y": 2, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Lvl 3", "parameter": {"id": 22}, "place": {"x": 6, "y": 2, "w": 3, "h": 1}},
+    {"element": "slider", "label": "Tune 3", "parameter": {"id": 20}, "place": {"x": 9, "y": 2, "w": 3, "h": 1}},
+    {"element": "list", "label": "Oct 4", "parameter": {"id": 24}, "place": {"x": 0, "y": 3, "w": 3, "h": 1}},
+    {"element": "list", "label": "Wave 4", "parameter": {"id": 23}, "place": {"x": 3, "y": 3, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Lvl 4", "parameter": {"id": 27}, "place": {"x": 6, "y": 3, "w": 3, "h": 1}},
+    {"element": "slider", "label": "Tune 4", "parameter": {"id": 25}, "place": {"x": 9, "y": 3, "w": 3, "h": 1}},
+    {"element": "button", "label": "Sync 2->1", "parameter": {"id": 16}, "place": {"x": 0, "y": 4, "w": 3, "h": 1}},
+    {"element": "button", "label": "Sync 3->2", "parameter": {"id": 21}, "place": {"x": 3, "y": 4, "w": 3, "h": 1}},
+    {"element": "button", "label": "Sync 4->3", "parameter": {"id": 26}, "place": {"x": 6, "y": 4, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Fine Tune", "parameter": {"id": 116}, "place": {"x": 9, "y": 4, "w": 3, "h": 1}},
+    {"element": "list", "label": "Sq 1", "parameter": {"id": 110}, "place": {"x": 0, "y": 5, "w": 3, "h": 1}},
+    {"element": "list", "label": "Sq 2", "parameter": {"id": 111}, "place": {"x": 3, "y": 5, "w": 3, "h": 1}},
+    {"element": "list", "label": "Sq 3", "parameter": {"id": 112}, "place": {"x": 6, "y": 5, "w": 3, "h": 1}},
+    {"element": "list", "label": "Sq 4", "parameter": {"id": 113}, "place": {"x": 9, "y": 5, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Noise", "parameter": {"id": 28}, "place": {"x": 0, "y": 6, "w": 3, "h": 1}},
+    {"element": "knob", "label": "CP3 Drive", "parameter": {"id": 29}, "place": {"x": 3, "y": 6, "w": 3, "h": 1}},
+    {"element": "list", "label": "Paraphony", "parameter": {"id": 1}, "place": {"x": 6, "y": 6, "w": 3, "h": 1}},
+    {"element": "knob", "label": "Glide", "parameter": {"id": 3}, "place": {"x": 9, "y": 6, "w": 3, "h": 1}}
+   ]
+  },
+  {
+   "id": "filters",
+   "title": "Filters",
+   "elements": [
+    {"element": "list", "label": "Filter Mode", "parameter": {"id": 30}, "place": {"x": 0, "y": 0, "w": 6, "h": 1}},
+    {"element": "list", "label": "Parallel VCF 1", "parameter": {"id": 115}, "place": {"x": 6, "y": 0, "w": 6, "h": 1}},
+    {"element": "knob", "label": "Cutoff", "parameter": {"id": 31}, "place": {"x": 0, "y": 1, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Spacing", "parameter": {"id": 32}, "place": {"x": 3, "y": 1, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Res 1", "parameter": {"id": 33}, "place": {"x": 6, "y": 1, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Res 2", "parameter": {"id": 34}, "place": {"x": 9, "y": 1, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Env Amt", "parameter": {"id": 35}, "place": {"x": 0, "y": 3, "w": 4, "h": 2}},
+    {"element": "knob", "label": "KB Track", "parameter": {"id": 36}, "place": {"x": 4, "y": 3, "w": 4, "h": 2}},
+    {"element": "knob", "label": "HPF Cut", "parameter": {"id": 105}, "place": {"x": 8, "y": 3, "w": 4, "h": 2}},
+    {"element": "patch-jack", "label": "VCF 1 In", "parameter": {"id": 230}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "VCF 2 In", "parameter": {"id": 231}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Cut 1 In", "parameter": {"id": 232}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Cut 2 In", "parameter": {"id": 233}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Space In", "parameter": {"id": 234}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 6, "w": 6, "h": 1}},
+    {"element": "patch-jack", "label": "Env Amt In", "parameter": {"id": 235}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 6, "w": 6, "h": 1}}
+   ]
+  },
+  {
+   "id": "envelopes",
+   "title": "Envelopes",
+   "elements": [
+    {"element": "patch-jack", "label": "Flt Gate", "parameter": {"id": 247}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 0, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Flt Trig", "parameter": {"id": 248}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 0, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Amp Gate", "parameter": {"id": 249}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 0, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Amp Trig", "parameter": {"id": 250}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 0, "w": 3, "h": 1}},
+    {"element": "view", "name": "envelope", "label": "Filter EG above, Amp EG below"}
+   ]
+  },
+  {
+   "id": "delay",
+   "title": "Delay",
+   "elements": [
+    {"element": "list", "label": "Delay Mode", "parameter": {"id": 64}, "place": {"x": 0, "y": 0, "w": 6, "h": 1}},
+    {"element": "button", "label": "Sync", "parameter": {"id": 117}, "place": {"x": 6, "y": 0, "w": 6, "h": 1}},
+    {"element": "knob", "label": "Time", "parameter": {"id": 60}, "place": {"x": 0, "y": 1, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Spacing", "parameter": {"id": 61}, "place": {"x": 3, "y": 1, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Feedback", "parameter": {"id": 62}, "place": {"x": 6, "y": 1, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Mix", "parameter": {"id": 63}, "place": {"x": 9, "y": 1, "w": 3, "h": 2}},
+    {"element": "patch-jack", "label": "Dly 1 In", "parameter": {"id": 251}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 3, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Dly 2 In", "parameter": {"id": 252}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 3, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Time In", "parameter": {"id": 253}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 3, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Time 1 In", "parameter": {"id": 254}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 3, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Time 2 In", "parameter": {"id": 255}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "FB In", "parameter": {"id": 256}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "FB 2 In", "parameter": {"id": 257}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Mix In", "parameter": {"id": 258}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Ping-Pong In", "parameter": {"id": 259}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 5, "w": 6, "h": 1}},
+    {"element": "patch-jack", "label": "Sync In", "parameter": {"id": 260}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 5, "w": 6, "h": 1}}
+   ]
+  },
+  {
+   "id": "mod",
+   "title": "Mod / Util",
+   "elements": [
+    {"element": "list", "label": "LFO Shape", "parameter": {"id": 51}, "place": {"x": 0, "y": 0, "w": 4, "h": 1}},
+    {"element": "list", "label": "Shape Set", "parameter": {"id": 101}, "place": {"x": 4, "y": 0, "w": 4, "h": 1}},
+    {"element": "list", "label": "LFO Range", "parameter": {"id": 100}, "place": {"x": 8, "y": 0, "w": 4, "h": 1}},
+    {"element": "list", "label": "Pitch Assign", "parameter": {"id": 102}, "place": {"x": 0, "y": 1, "w": 4, "h": 1}},
+    {"element": "list", "label": "Mod Wheel", "parameter": {"id": 103}, "place": {"x": 4, "y": 1, "w": 5, "h": 1}},
+    {"element": "led", "label": "LFO", "feed": "mod-lfo", "place": {"x": 9, "y": 1, "w": 3, "h": 1}},
+    {"element": "knob", "label": "LFO Rate", "parameter": {"id": 50}, "place": {"x": 0, "y": 2, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Pitch Amt", "parameter": {"id": 52}, "place": {"x": 3, "y": 2, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Cutoff Amt", "parameter": {"id": 53}, "place": {"x": 6, "y": 2, "w": 3, "h": 2}},
+    {"element": "knob", "label": "PW Amt", "parameter": {"id": 54}, "place": {"x": 9, "y": 2, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Util LFO", "parameter": {"id": 104}, "place": {"x": 0, "y": 4, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Atten 1", "parameter": {"id": 106}, "place": {"x": 3, "y": 4, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Atten 2", "parameter": {"id": 107}, "place": {"x": 6, "y": 4, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Atten 3", "parameter": {"id": 108}, "place": {"x": 9, "y": 4, "w": 3, "h": 2}},
+    {"element": "list", "label": "VCA Mode", "parameter": {"id": 109}, "place": {"x": 0, "y": 6, "w": 4, "h": 1}},
+    {"element": "led", "label": "Util", "feed": "util-lfo", "place": {"x": 4, "y": 6, "w": 2, "h": 1}},
+    {"element": "patch-jack", "label": "LFO Rate In", "parameter": {"id": 204}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 6, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "LFO Sync In", "parameter": {"id": 205}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 6, "w": 3, "h": 1}}
+   ]
+  },
+  {
+   "id": "arp",
+   "title": "Arp / Seq",
+   "elements": [
+    {"element": "button", "label": "Play", "parameter": {"id": 90}, "place": {"x": 0, "y": 0, "w": 3, "h": 1}},
+    {"element": "button", "label": "Hold", "parameter": {"id": 93}, "place": {"x": 3, "y": 0, "w": 3, "h": 1}},
+    {"element": "list", "label": "Direction", "parameter": {"id": 91}, "place": {"x": 6, "y": 0, "w": 3, "h": 1}},
+    {"element": "stepper", "label": "Octaves", "parameter": {"id": 92}, "place": {"x": 9, "y": 0, "w": 3, "h": 1}},
+    {"element": "list", "label": "Mode", "parameter": {"id": 120}, "place": {"x": 0, "y": 1, "w": 4, "h": 1}},
+    {"element": "list", "label": "Step", "parameter": {"id": 95}, "place": {"x": 4, "y": 1, "w": 4, "h": 1}},
+    {"element": "list", "label": "Clock", "parameter": {"id": 98}, "place": {"x": 8, "y": 1, "w": 4, "h": 1}},
+    {"element": "knob", "label": "Rate", "parameter": {"id": 94}, "place": {"x": 0, "y": 2, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Swing", "parameter": {"id": 96}, "place": {"x": 3, "y": 2, "w": 3, "h": 2}},
+    {"element": "knob", "label": "Gate", "parameter": {"id": 97}, "place": {"x": 6, "y": 2, "w": 3, "h": 2}},
+    {"element": "button", "label": "Tap Tempo", "parameter": {"id": 126}, "place": {"x": 9, "y": 2, "w": 3, "h": 2}},
+    {"element": "stepper", "label": "Seq Len", "parameter": {"id": 121}, "place": {"x": 0, "y": 4, "w": 4, "h": 1}},
+    {"element": "button", "label": "Rest", "parameter": {"id": 122}, "place": {"x": 4, "y": 4, "w": 2, "h": 1}},
+    {"element": "button", "label": "Tie", "parameter": {"id": 123}, "place": {"x": 6, "y": 4, "w": 2, "h": 1}},
+    {"element": "button", "label": "Ratchet", "parameter": {"id": 124}, "place": {"x": 8, "y": 4, "w": 2, "h": 1}},
+    {"element": "button", "label": "Clear", "parameter": {"id": 125}, "place": {"x": 10, "y": 4, "w": 2, "h": 1}},
+    {"element": "patch-jack", "label": "Rate In", "parameter": {"id": 200}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Clock In", "parameter": {"id": 201}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "On/Off In", "parameter": {"id": 202}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Reset In", "parameter": {"id": 203}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 5, "w": 3, "h": 1}}
+   ]
+  },
+  {
+   "id": "play",
+   "title": "Play / Out",
+   "elements": [
+    {"element": "list", "label": "Paraphony", "parameter": {"id": 1}, "place": {"x": 0, "y": 0, "w": 6, "h": 1}},
+    {"element": "list", "label": "Trig Mode", "parameter": {"id": 2}, "place": {"x": 6, "y": 0, "w": 6, "h": 1}},
+    {"element": "knob", "label": "Glide", "parameter": {"id": 3}, "place": {"x": 0, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Velocity", "parameter": {"id": 6}, "place": {"x": 4, "y": 1, "w": 4, "h": 2}},
+    {"element": "knob", "label": "Fine Tune", "parameter": {"id": 116}, "place": {"x": 8, "y": 1, "w": 4, "h": 2}},
+    {"element": "slider", "label": "Volume", "parameter": {"id": 4}, "place": {"x": 0, "y": 3, "w": 6, "h": 1}},
+    {"element": "stepper", "label": "Pitch Bend", "parameter": {"id": 5}, "place": {"x": 6, "y": 3, "w": 6, "h": 1}}
+   ]
+  },
+  {
+   "id": "patchbay",
+   "title": "Patchbay",
+   "elements": [
+    {"element": "list", "label": "Patch 1 Src", "parameter": {"id": 70}, "place": {"x": 0, "y": 0, "w": 4, "h": 1}},
+    {"element": "list", "label": "Patch 1 Dst", "parameter": {"id": 71}, "place": {"x": 4, "y": 0, "w": 4, "h": 1}},
+    {"element": "slider", "label": "Patch 1 Amt", "parameter": {"id": 72}, "place": {"x": 8, "y": 0, "w": 4, "h": 1}},
+    {"element": "list", "label": "Patch 2 Src", "parameter": {"id": 73}, "place": {"x": 0, "y": 1, "w": 4, "h": 1}},
+    {"element": "list", "label": "Patch 2 Dst", "parameter": {"id": 74}, "place": {"x": 4, "y": 1, "w": 4, "h": 1}},
+    {"element": "slider", "label": "Patch 2 Amt", "parameter": {"id": 75}, "place": {"x": 8, "y": 1, "w": 4, "h": 1}},
+    {"element": "list", "label": "Patch 3 Src", "parameter": {"id": 76}, "place": {"x": 0, "y": 2, "w": 4, "h": 1}},
+    {"element": "list", "label": "Patch 3 Dst", "parameter": {"id": 77}, "place": {"x": 4, "y": 2, "w": 4, "h": 1}},
+    {"element": "slider", "label": "Patch 3 Amt", "parameter": {"id": 78}, "place": {"x": 8, "y": 2, "w": 4, "h": 1}},
+    {"element": "list", "label": "Patch 4 Src", "parameter": {"id": 79}, "place": {"x": 0, "y": 3, "w": 4, "h": 1}},
+    {"element": "list", "label": "Patch 4 Dst", "parameter": {"id": 80}, "place": {"x": 4, "y": 3, "w": 4, "h": 1}},
+    {"element": "slider", "label": "Patch 4 Amt", "parameter": {"id": 81}, "place": {"x": 8, "y": 3, "w": 4, "h": 1}},
+    {"element": "patch-jack", "label": "Osc 1 Pitch", "parameter": {"id": 213}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Osc 2 Pitch", "parameter": {"id": 214}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Osc 3 Pitch", "parameter": {"id": 215}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Osc 4 Pitch", "parameter": {"id": 216}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 4, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Mix 1 In", "parameter": {"id": 225}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Mix 2 In", "parameter": {"id": 226}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Mix 3 In", "parameter": {"id": 227}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "Mix 4 In", "parameter": {"id": 228}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 5, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "VCA 1 In", "parameter": {"id": 243}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 0, "y": 6, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "VCA 2 In", "parameter": {"id": 244}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 3, "y": 6, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "VCA 1 CV", "parameter": {"id": 245}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 6, "y": 6, "w": 3, "h": 1}},
+    {"element": "patch-jack", "label": "VCA 2 CV", "parameter": {"id": 246}, "dead": 1, "groups": [{"label": "Modulation", "first": 2}, {"label": "Utilities", "first": 5}, {"label": "Oscillators", "first": 13}, {"label": "Mixer / Filters", "first": 17}, {"label": "Envelopes", "first": 23}, {"label": "Delay / Arp", "first": 29}, {"label": "Keyboard / Rear", "first": 35}], "place": {"x": 9, "y": 6, "w": 3, "h": 1}}
+   ]
+  }
+ ]
+}
