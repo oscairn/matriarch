@@ -55,9 +55,9 @@ export component LadderCurve {
     pure function cy(u: float) -> float {
         return h * max(0.06, min(0.96, 0.34
             + (highpass
-                ? 1.15 * ((fc - u) + Math.sqrt((fc - u) * (fc - u) + 0.0012))
-                : 1.15 * ((u - fc) + Math.sqrt((u - fc) * (u - fc) + 0.0012)))
-            - max(0, min(1, res)) * 0.25 * Math.exp(-Math.pow((u - fc) / 0.055, 2))));
+                ? 1.15 * ((fc - u) + Math.sqrt((fc - u) * (fc - u) + 0.0016))
+                : 1.15 * ((u - fc) + Math.sqrt((u - fc) * (u - fc) + 0.0016)))
+            - max(0, min(1, res)) * 0.27 / (1.0 + (u - fc) * (u - fc) * 260.0)));
     }
 
     Path {
@@ -66,16 +66,26 @@ export component LadderCurve {
         viewbox-width: w; viewbox-height: h;
         MoveTo { x: 0; y: h; }
         LineTo { x: 0; y: cy(0.0); }
-        LineTo { x: w * 0.05; y: cy(0.05); } LineTo { x: w * 0.10; y: cy(0.10); }
-        LineTo { x: w * 0.15; y: cy(0.15); } LineTo { x: w * 0.20; y: cy(0.20); }
-        LineTo { x: w * 0.25; y: cy(0.25); } LineTo { x: w * 0.30; y: cy(0.30); }
-        LineTo { x: w * 0.35; y: cy(0.35); } LineTo { x: w * 0.40; y: cy(0.40); }
-        LineTo { x: w * 0.45; y: cy(0.45); } LineTo { x: w * 0.50; y: cy(0.50); }
-        LineTo { x: w * 0.55; y: cy(0.55); } LineTo { x: w * 0.60; y: cy(0.60); }
-        LineTo { x: w * 0.65; y: cy(0.65); } LineTo { x: w * 0.70; y: cy(0.70); }
-        LineTo { x: w * 0.75; y: cy(0.75); } LineTo { x: w * 0.80; y: cy(0.80); }
-        LineTo { x: w * 0.85; y: cy(0.85); } LineTo { x: w * 0.90; y: cy(0.90); }
-        LineTo { x: w * 0.95; y: cy(0.95); } LineTo { x: w; y: cy(1.0); }
+        LineTo { x: w * 0.025; y: cy(0.025); } LineTo { x: w * 0.050; y: cy(0.050); }
+        LineTo { x: w * 0.075; y: cy(0.075); } LineTo { x: w * 0.100; y: cy(0.100); }
+        LineTo { x: w * 0.125; y: cy(0.125); } LineTo { x: w * 0.150; y: cy(0.150); }
+        LineTo { x: w * 0.175; y: cy(0.175); } LineTo { x: w * 0.200; y: cy(0.200); }
+        LineTo { x: w * 0.225; y: cy(0.225); } LineTo { x: w * 0.250; y: cy(0.250); }
+        LineTo { x: w * 0.275; y: cy(0.275); } LineTo { x: w * 0.300; y: cy(0.300); }
+        LineTo { x: w * 0.325; y: cy(0.325); } LineTo { x: w * 0.350; y: cy(0.350); }
+        LineTo { x: w * 0.375; y: cy(0.375); } LineTo { x: w * 0.400; y: cy(0.400); }
+        LineTo { x: w * 0.425; y: cy(0.425); } LineTo { x: w * 0.450; y: cy(0.450); }
+        LineTo { x: w * 0.475; y: cy(0.475); } LineTo { x: w * 0.500; y: cy(0.500); }
+        LineTo { x: w * 0.525; y: cy(0.525); } LineTo { x: w * 0.550; y: cy(0.550); }
+        LineTo { x: w * 0.575; y: cy(0.575); } LineTo { x: w * 0.600; y: cy(0.600); }
+        LineTo { x: w * 0.625; y: cy(0.625); } LineTo { x: w * 0.650; y: cy(0.650); }
+        LineTo { x: w * 0.675; y: cy(0.675); } LineTo { x: w * 0.700; y: cy(0.700); }
+        LineTo { x: w * 0.725; y: cy(0.725); } LineTo { x: w * 0.750; y: cy(0.750); }
+        LineTo { x: w * 0.775; y: cy(0.775); } LineTo { x: w * 0.800; y: cy(0.800); }
+        LineTo { x: w * 0.825; y: cy(0.825); } LineTo { x: w * 0.850; y: cy(0.850); }
+        LineTo { x: w * 0.875; y: cy(0.875); } LineTo { x: w * 0.900; y: cy(0.900); }
+        LineTo { x: w * 0.925; y: cy(0.925); } LineTo { x: w * 0.950; y: cy(0.950); }
+        LineTo { x: w * 0.975; y: cy(0.975); } LineTo { x: w; y: cy(1.0); }
         LineTo { x: w; y: h; }
         Close {}
     }
@@ -84,16 +94,26 @@ export component LadderCurve {
         width: 100%; height: 100%; stroke: stroke-col; stroke-width: stroke-w;
         viewbox-width: w; viewbox-height: h;
         MoveTo { x: 0; y: cy(0.0); }
-        LineTo { x: w * 0.05; y: cy(0.05); } LineTo { x: w * 0.10; y: cy(0.10); }
-        LineTo { x: w * 0.15; y: cy(0.15); } LineTo { x: w * 0.20; y: cy(0.20); }
-        LineTo { x: w * 0.25; y: cy(0.25); } LineTo { x: w * 0.30; y: cy(0.30); }
-        LineTo { x: w * 0.35; y: cy(0.35); } LineTo { x: w * 0.40; y: cy(0.40); }
-        LineTo { x: w * 0.45; y: cy(0.45); } LineTo { x: w * 0.50; y: cy(0.50); }
-        LineTo { x: w * 0.55; y: cy(0.55); } LineTo { x: w * 0.60; y: cy(0.60); }
-        LineTo { x: w * 0.65; y: cy(0.65); } LineTo { x: w * 0.70; y: cy(0.70); }
-        LineTo { x: w * 0.75; y: cy(0.75); } LineTo { x: w * 0.80; y: cy(0.80); }
-        LineTo { x: w * 0.85; y: cy(0.85); } LineTo { x: w * 0.90; y: cy(0.90); }
-        LineTo { x: w * 0.95; y: cy(0.95); } LineTo { x: w; y: cy(1.0); }
+        LineTo { x: w * 0.025; y: cy(0.025); } LineTo { x: w * 0.050; y: cy(0.050); }
+        LineTo { x: w * 0.075; y: cy(0.075); } LineTo { x: w * 0.100; y: cy(0.100); }
+        LineTo { x: w * 0.125; y: cy(0.125); } LineTo { x: w * 0.150; y: cy(0.150); }
+        LineTo { x: w * 0.175; y: cy(0.175); } LineTo { x: w * 0.200; y: cy(0.200); }
+        LineTo { x: w * 0.225; y: cy(0.225); } LineTo { x: w * 0.250; y: cy(0.250); }
+        LineTo { x: w * 0.275; y: cy(0.275); } LineTo { x: w * 0.300; y: cy(0.300); }
+        LineTo { x: w * 0.325; y: cy(0.325); } LineTo { x: w * 0.350; y: cy(0.350); }
+        LineTo { x: w * 0.375; y: cy(0.375); } LineTo { x: w * 0.400; y: cy(0.400); }
+        LineTo { x: w * 0.425; y: cy(0.425); } LineTo { x: w * 0.450; y: cy(0.450); }
+        LineTo { x: w * 0.475; y: cy(0.475); } LineTo { x: w * 0.500; y: cy(0.500); }
+        LineTo { x: w * 0.525; y: cy(0.525); } LineTo { x: w * 0.550; y: cy(0.550); }
+        LineTo { x: w * 0.575; y: cy(0.575); } LineTo { x: w * 0.600; y: cy(0.600); }
+        LineTo { x: w * 0.625; y: cy(0.625); } LineTo { x: w * 0.650; y: cy(0.650); }
+        LineTo { x: w * 0.675; y: cy(0.675); } LineTo { x: w * 0.700; y: cy(0.700); }
+        LineTo { x: w * 0.725; y: cy(0.725); } LineTo { x: w * 0.750; y: cy(0.750); }
+        LineTo { x: w * 0.775; y: cy(0.775); } LineTo { x: w * 0.800; y: cy(0.800); }
+        LineTo { x: w * 0.825; y: cy(0.825); } LineTo { x: w * 0.850; y: cy(0.850); }
+        LineTo { x: w * 0.875; y: cy(0.875); } LineTo { x: w * 0.900; y: cy(0.900); }
+        LineTo { x: w * 0.925; y: cy(0.925); } LineTo { x: w * 0.950; y: cy(0.950); }
+        LineTo { x: w * 0.975; y: cy(0.975); } LineTo { x: w; y: cy(1.0); }
     }
 }
 
