@@ -690,7 +690,10 @@ impl Plugin for Matriarch {
                         engine.expression(0.0);
                         engine.pitch_bend(0.0);
                     }
-                    123 => engine.note_off(channel, 0.0),
+                    123 => {
+                        engine.pedal(0.0);
+                        engine.note_off(channel, 0.0);
+                    }
                     _ => {}
                 }
             }

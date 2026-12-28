@@ -461,6 +461,37 @@ fn jacks_arpeggiator_and_pressure_work_over_clap() {
     assert!(r.block(&[]).1, "it sleeps after the last key");
 }
 
+#[test]
+fn wildcard_choke_and_cc120_cc123_release_sustained_notes() {
+    let set = |id, value| Send::Param { time: 0, id, value };
+    let cases = [
+        ("wildcard NOTE_CHOKE", Send::Choke { time: 0, id: -1, key: -1 }),
+        ("CC 120 All Sound Off", Send::Midi { time: 0, data: [0xb0, 120, 0] }),
+        ("CC 123 All Notes Off", Send::Midi { time: 0, data: [0xb0, 123, 0] }),
+    ];
+    for (label, panic_ev) in cases {
+        let mut r = Rig::new();
+        r.block(&[
+            set(id::DELAY_MIX, 0.0),
+            set(id::DELAY_FEEDBACK, 0.0),
+            set(id::AMP_RELEASE, 0.02),
+            set(id::PARAPHONY, 2.0),
+            Send::Midi { time: 0, data: [0xb0, 64, 127] },
+            on(1, 60, 0.8),
+            on(2, 64, 0.8),
+        ]);
+        r.block(&[off(1, 60)]);
+        assert!(r.blocks(10).0 > 0.01, "{label}: sustain holds notes");
+
+        let mut ended = r.block(&[panic_ev]).2;
+        let (_, sleeps, more) = r.blocks(400);
+        ended.extend(more);
+        assert!(sleeps, "{label}: plugin should release and sleep while sustain was held");
+        assert!(ended.iter().any(|e| e.id == 1), "{label}: sustained note 1 must end");
+        assert!(ended.iter().any(|e| e.id == 2), "{label}: held note 2 must end");
+    }
+}
+
 /// Every state under `tests/states/<version>/` (each written by that version) opens, saves the same bytes again
 /// and sounds. The packages repository's `state-check` plays the same files with the published builds.
 #[test]

@@ -776,6 +776,9 @@ impl Engine {
     }
 
     pub fn choke(&mut self, filter: Note) {
+        if filter.key < 0 {
+            self.sustain_pedal = false;
+        }
         self.seq.release(filter.key);
         if !self.modular.arp.is_empty() {
             self.release_arp(filter, false);
