@@ -168,7 +168,6 @@ fn offers_required_clap_and_oscairn_extensions() {
 
 #[test]
 fn layout_passes_host_check_and_exposes_every_parameter() {
-    let text = std::fs::read_to_string(Path::new(ROOT).join("Layouts/matriarch.json")).unwrap();
     let field = |f: u32| ["", "", "attack", "", "decay", "sustain", "release"][f as usize].to_owned();
     let of = |p: &Param| oscairn_layout::Param {
         id: p.id,
@@ -181,18 +180,41 @@ fn layout_passes_host_check_and_exposes_every_parameter() {
         view: p.hint.view.into(),
     };
     let params: Vec<_> = Matriarch::PARAMS.iter().map(of).collect();
+
+    let layouts_dir = Path::new(ROOT).join("Layouts");
+    let text = std::fs::read_to_string(layouts_dir.join("matriarch.json")).unwrap();
+    let compact_text = std::fs::read_to_string(layouts_dir.join("matriarch-compact.json")).unwrap();
+
     oscairn_layout::check(text.as_bytes(), "matriarch.json", &params).unwrap();
+    oscairn_layout::check(compact_text.as_bytes(), "matriarch-compact.json", &params).unwrap();
     let drawn = oscairn_layout::read(text.as_bytes(), "matriarch.json", &params).unwrap();
+    let compact_drawn = oscairn_layout::read(compact_text.as_bytes(), "matriarch-compact.json", &params).unwrap();
+
+    // Desktop 1280x800 picks full; FANTOM-07 800x480 picks compact.
+    let pair = [drawn.clone(), compact_drawn.clone()];
+    assert_eq!(oscairn_layout::pick(&pair, 1200.0, |_| 680.0), Some(0));
+    assert_eq!(oscairn_layout::pick(&pair, 760.0, |_| 360.0), Some(1));
+
+    // Widget files referenced by both layouts exist and fit within the 16 KiB per-file limit.
+    for rel in ["widgets/signal-flow.slint", "widgets/parts.slint"] {
+        let widget_path = oscairn_layout::widget_file(&layouts_dir, rel).unwrap();
+        let widget_bytes = std::fs::read(&widget_path).unwrap();
+        assert!(widget_bytes.len() <= 16_384, "{rel} is {} bytes", widget_bytes.len());
+    }
 
     let layout: Value = serde_json::from_str(&text).unwrap();
-    assert!(layout["screen"]["min"]["width"].as_u64() <= Some(640));
-    assert!(layout["screen"]["min"]["height"].as_u64() <= Some(340));
+    let compact_layout: Value = serde_json::from_str(&compact_text).unwrap();
+    assert!(layout["screen"]["min"]["width"].as_u64() <= Some(960));
+    assert!(layout["screen"]["min"]["height"].as_u64() <= Some(540));
+    assert!(compact_layout["screen"]["min"]["width"].as_u64() <= Some(480));
+    assert!(compact_layout["screen"]["min"]["height"].as_u64() <= Some(270));
 
     let pages = layout["pages"].as_array().unwrap();
     let titles: Vec<_> = pages.iter().map(|p| p["title"].as_str().unwrap()).collect();
     assert_eq!(
         titles,
         [
+            "Overview",
             "Arp / Seq",
             "Modulation",
             "Utilities 1",
@@ -207,7 +229,7 @@ fn layout_passes_host_check_and_exposes_every_parameter() {
             "Patchbay"
         ]
     );
-    // The rear panel and the patchbay show jacks again; every other page is a parameter's own.
+    // Overview, Rear Panel and Patchbay repeat controls; pages 1..=10 are each parameter's own.
     let shown = |pages: &[oscairn_layout::LayoutPage]| -> Vec<u32> {
         let mut ids: Vec<u32> = pages.iter().flat_map(|p| &p.items).map(|i| params[i.param].id).collect();
         ids.sort_unstable();
@@ -215,8 +237,8 @@ fn layout_passes_host_check_and_exposes_every_parameter() {
     };
     let slots = id::PATCH1_SRC..=id::PATCH4_AMT;
     let expected: Vec<u32> = Matriarch::PARAMS.iter().map(|p| p.id).collect();
-    assert_eq!(shown(&drawn.pages[..10]), expected.iter().copied().filter(|i| !slots.contains(i)).collect::<Vec<_>>());
-    assert_eq!(shown(&drawn.pages[11..]), expected.iter().copied().filter(|&i| slots.contains(&i) || i >= id::JACKS).collect::<Vec<_>>());
+    assert_eq!(shown(&drawn.pages[1..11]), expected.iter().copied().filter(|i| !slots.contains(i)).collect::<Vec<_>>());
+    assert_eq!(shown(&drawn.pages[12..]), expected.iter().copied().filter(|&i| slots.contains(&i) || i >= id::JACKS).collect::<Vec<_>>());
 
     // Every jack, wherever it is shown, is a patch jack with the outputs in the panel's sections.
     let groups = [
@@ -229,13 +251,17 @@ fn layout_passes_host_check_and_exposes_every_parameter() {
         ("Keyboard / Rear", JackOut::KbCv),
     ]
     .map(|(label, first)| (label.to_owned(), first as i64));
-    for item in drawn.pages.iter().flat_map(|p| &p.items) {
-        assert_eq!(item.widget == "patch-jack", params[item.param].id >= id::JACKS, "{}", params[item.param].name);
+    for d in [&drawn, &compact_drawn] {
+        for item in d.pages.iter().flat_map(|p| &p.items) {
+            assert_eq!(item.widget == "patch-jack", params[item.param].id >= id::JACKS, "{}", params[item.param].name);
+        }
+        assert!(d.jacks.iter().all(|j| j.groups == groups && j.dead == Some(JackOut::DeadPatch as i64)));
     }
-    assert!(drawn.jacks.iter().all(|j| j.groups == groups && j.dead == Some(JackOut::DeadPatch as i64)));
 
     let leds: Vec<_> = drawn.pages.iter().flat_map(|p| p.leds.iter().map(|l| (p.title.as_str(), l.feed.as_str()))).collect();
     assert_eq!(leds, [("Modulation", FEEDS[0]), ("Utilities 1", FEEDS[1]), ("Utilities 2", FEEDS[1])]);
+    let compact_leds: Vec<_> = compact_drawn.pages.iter().flat_map(|p| p.leds.iter().map(|l| (p.title.as_str(), l.feed.as_str()))).collect();
+    assert_eq!(compact_leds, [("Mod / Util", FEEDS[0]), ("Mod / Util", FEEDS[1])]);
 
     // Both envelopes are whole, so the host draws a curve for each.
     for view in [1, 2] {
@@ -243,13 +269,18 @@ fn layout_passes_host_check_and_exposes_every_parameter() {
         assert_eq!(stages, ["attack", "decay", "sustain", "release"]);
     }
 
-    for page in pages {
-        let placed = page["elements"].as_array().unwrap().iter().filter(|e| e["element"] != "view");
-        let places: Vec<[u64; 4]> = placed.map(|e| ["x", "y", "w", "h"].map(|k| e["place"][k].as_u64().unwrap())).collect();
-        for (i, a) in places.iter().enumerate() {
-            for b in &places[..i] {
-                let apart = |k: usize| a[k] + a[k + 2] <= b[k] || b[k] + b[k + 2] <= a[k];
-                assert!(apart(0) || apart(1), "{}: {a:?} and {b:?} overlap", page["title"]);
+    for (name, doc) in [("matriarch.json", &layout), ("matriarch-compact.json", &compact_layout)] {
+        let cols = doc["screen"]["grid"]["columns"].as_u64().unwrap();
+        let rows = doc["screen"]["grid"]["rows"].as_u64().unwrap();
+        for page in doc["pages"].as_array().unwrap() {
+            let placed = page["elements"].as_array().unwrap().iter().filter(|e| e["element"] != "view");
+            let places: Vec<[u64; 4]> = placed.map(|e| ["x", "y", "w", "h"].map(|k| e["place"][k].as_u64().unwrap())).collect();
+            for (i, a) in places.iter().enumerate() {
+                assert!(a[0] + a[2] <= cols && a[1] + a[3] <= rows, "{name} {}: {a:?} exceeds {cols}x{rows}", page["title"]);
+                for b in &places[..i] {
+                    let apart = |k: usize| a[k] + a[k + 2] <= b[k] || b[k] + b[k + 2] <= a[k];
+                    assert!(apart(0) || apart(1), "{name} {}: {a:?} and {b:?} overlap", page["title"]);
+                }
             }
         }
     }
