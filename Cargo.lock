@@ -40,7 +40,7 @@ source = "git+https://github.com/oscairn/oscairn?rev=31c4f84fad6ed69b76015e869ed
 
 [[package]]
 name = "oscairn-matriarch"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "oscairn-layout",
  "oscairn-matriarch-core",
@@ -50,7 +50,7 @@ dependencies = [
 
 [[package]]
 name = "oscairn-matriarch-core"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "va-dsp",
 ]
@@ -144,7 +144,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "va-dsp"
 version = "0.1.0"
-source = "git+https://github.com/oscairn/va-dsp.git?rev=059c735235fd6dbe606553e2a41c43a79e84823d#059c735235fd6dbe606553e2a41c43a79e84823d"
+source = "git+https://github.com/oscairn/va-dsp.git?rev=6db7a568646556c33988436f6c6eb164efa43bdb#6db7a568646556c33988436f6c6eb164efa43bdb"
 dependencies = [
  "libm",
 ]
