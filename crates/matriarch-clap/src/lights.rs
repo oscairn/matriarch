@@ -101,12 +101,12 @@ static LIT_FACTORY: clap_plugin_factory =
 /// # Safety
 /// `id` is null or a NUL-terminated string.
 pub(crate) unsafe fn factory(id: *const c_char) -> *const c_void {
-    // SAFETY: the caller's.
-    if unsafe { FACTORY.get(id) }.is_null() {
-        null()
-    } else {
-        std::ptr::from_ref(&LIT_FACTORY).cast()
+    // SAFETY: `id` is non-null and NUL-terminated per caller's contract.
+    if !id.is_null() && unsafe { CStr::from_ptr(id) } == CLAP_PLUGIN_FACTORY_ID {
+        return std::ptr::from_ref(&LIT_FACTORY).cast();
     }
+    // SAFETY: the caller's.
+    unsafe { FACTORY.get(id) }
 }
 
 fn sdk_factory() -> &'static clap_plugin_factory {
@@ -139,6 +139,9 @@ unsafe extern "C" fn create(_: *const clap_plugin_factory, host: *const clap_hos
 }
 
 unsafe extern "C" fn init(p: *const clap_plugin) -> bool {
+    if p.is_null() {
+        return false;
+    }
     // SAFETY: the host passes back our Lit, and calls init before anything else reaches it (CLAP).
     let lit = unsafe { &mut *p.cast_mut().cast::<Lit>() };
     // SAFETY: the SDK's live plugin.
@@ -148,6 +151,9 @@ unsafe extern "C" fn init(p: *const clap_plugin) -> bool {
 }
 
 unsafe extern "C" fn destroy(p: *const clap_plugin) {
+    if p.is_null() {
+        return;
+    }
     // SAFETY: our Lit, destroyed once (CLAP); nothing reaches it after this.
     let lit = unsafe { Box::from_raw(p.cast_mut().cast::<Lit>()) };
     // SAFETY: the SDK's live plugin, likewise.
@@ -159,6 +165,9 @@ unsafe extern "C" fn destroy(p: *const clap_plugin) {
 }
 
 unsafe extern "C" fn get_extension(p: *const clap_plugin, id: *const c_char) -> *const c_void {
+    if p.is_null() {
+        return null();
+    }
     // SAFETY: null or the host's NUL-terminated id.
     if !id.is_null() && unsafe { CStr::from_ptr(id) } == EXTENSION {
         return std::ptr::from_ref(&WIDGET_DATA).cast();
@@ -175,6 +184,9 @@ unsafe extern "C" fn feed_count(_: *const clap_plugin) -> u32 {
 }
 
 unsafe extern "C" fn feed(_: *const clap_plugin, index: u32, info: *mut FeedInfo) -> bool {
+    if info.is_null() {
+        return false;
+    }
     let Some(text) = FEEDS.get(index as usize) else {
         return false;
     };
@@ -188,15 +200,18 @@ unsafe extern "C" fn feed(_: *const clap_plugin, index: u32, info: *mut FeedInfo
 }
 
 unsafe extern "C" fn feed_read(p: *const clap_plugin, id: u32, out: *mut f32, capacity: u32) -> u32 {
+    if p.is_null() || out.is_null() || capacity == 0 {
+        return 0;
+    }
     // SAFETY: our live Lit, past its init.
     let lights = unsafe { &(*p.cast::<Lit>()).lights };
     match lights.as_ref().and_then(|l| l.read(id as usize)) {
-        Some(level) if capacity > 0 => {
-            // SAFETY: the host's room for `capacity` floats.
+        Some(level) => {
+            // SAFETY: the host's room for `capacity` floats (`capacity > 0`).
             unsafe { out.write(level) };
             1
         }
-        _ => 0,
+        None => 0,
     }
 }
 

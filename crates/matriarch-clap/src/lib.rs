@@ -771,6 +771,9 @@ impl Plugin for Matriarch {
     }
 
     fn memory(&self, rate: f64, _max_frames: u32) -> Option<Memory> {
+        if !Self::accepts_rate(rate) {
+            return None;
+        }
         Some(Memory {
             shared_bytes: 0,
             context_bytes: (std::mem::size_of::<Engine>() + BbdDelay::buffer_bytes(rate as f32, &Calibration::default())) as u64,

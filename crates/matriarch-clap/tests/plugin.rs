@@ -551,3 +551,26 @@ fn write_the_states() {
         std::fs::write(out.join(name), r.h.save().unwrap()).unwrap();
     }
 }
+
+#[test]
+fn widget_data_handles_null_pointers_and_zero_capacity() {
+    let r = Rig::new();
+    // SAFETY: live plugin and valid widget-data extension table.
+    unsafe {
+        let wd = r.h.extension::<WidgetData>(EXTENSION.to_bytes_with_nul()).unwrap();
+        assert!(!(wd.feed.unwrap())(r.h.plugin(), 0, std::ptr::null_mut()));
+        let mut v = 1.25f32;
+        assert_eq!((wd.feed_read.unwrap())(std::ptr::null(), 0, &mut v, 1), 0);
+        assert_eq!((wd.feed_read.unwrap())(r.h.plugin(), 0, std::ptr::null_mut(), 1), 0);
+        assert_eq!((wd.feed_read.unwrap())(r.h.plugin(), 0, &mut v, 0), 0);
+        assert_eq!(v, 1.25);
+
+        let mem = r.h.extension::<sys::oscairn_plugin_memory>(sys::ids::OSCAIRN_EXT_MEMORY.to_bytes_with_nul()).unwrap();
+        let mut info = sys::oscairn_memory_t::default();
+        assert!(!(mem.estimate.unwrap())(r.h.plugin(), f64::NAN, 128, &mut info));
+        assert!(!(mem.estimate.unwrap())(r.h.plugin(), f64::INFINITY, 128, &mut info));
+        assert!(!(mem.estimate.unwrap())(r.h.plugin(), 1e30, 128, &mut info));
+        assert!((mem.estimate.unwrap())(r.h.plugin(), 48_000.0, 128, &mut info));
+        assert!(info.context_bytes > 0);
+    }
+}
