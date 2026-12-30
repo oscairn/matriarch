@@ -10,7 +10,7 @@ license = "AGPL-3.0-or-later"
 rust-version = "1.95"
 
 [workspace.dependencies]
-va-dsp = { git = "https://github.com/oscairn/va-dsp.git", rev = "059c735235fd6dbe606553e2a41c43a79e84823d", default-features = false, features = ["libm", "alloc"] }
+va-dsp = { git = "https://github.com/oscairn/va-dsp.git", rev = "6db7a568646556c33988436f6c6eb164efa43bdb", default-features = false, features = ["libm", "alloc"] }
 oscairn-plugin = { git = "https://github.com/oscairn/oscairn", rev = "f04b9455f49206656079f952cb52c6675ab9a90a" }
 oscairn-layout = { git = "https://github.com/oscairn/oscairn", rev = "31c4f84fad6ed69b76015e869ed516cb50c4ca80" }
 
