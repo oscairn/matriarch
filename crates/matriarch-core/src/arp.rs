@@ -213,15 +213,16 @@ impl Arp {
                 self.clock_was = high;
             }
             None => {
+                let steps = if c.steps.is_finite() { c.steps.clamp(1e-9, 1.0) } else { 1e-9 };
                 let was = self.pos;
-                self.pos += c.steps;
+                self.pos += steps;
                 let first = self.pos >= 2.0 || (self.restart && c.running);
                 if first {
-                    self.pos = if self.restart { 0.0 } else { self.pos - 2.0 };
+                    self.pos = if self.restart { 0.0 } else { self.pos % 2.0 };
                 }
                 t.clock = first || (was < c.swing && self.pos >= c.swing);
                 if t.clock {
-                    self.period = if first { c.swing } else { 2.0 - c.swing } / c.steps;
+                    self.period = if first { c.swing } else { 2.0 - c.swing } / steps;
                 }
             }
         }
@@ -501,5 +502,28 @@ mod tests {
         a.release(note(48), false, &mut |_| {});
         a.press(note(62), 0.8, true, &mut |_| {});
         assert_eq!((next(&mut a), next(&mut a)), (std::vec![], std::vec![std::vec![62, 66]]), "stopped, it starts over");
+    }
+
+    #[test]
+    fn high_rate_steps_do_not_wedge_clock() {
+        let mut a = arp(&[60]);
+        let fast = ArpControl { steps: 5.0, ..control() };
+        for _ in 0..1000 {
+            a.tick(&fast, None);
+        }
+        let slow = ArpControl { steps: 0.01, ..control() };
+        let mut clocks = 0;
+        for _ in 0..50 {
+            if a.tick(&slow, None).clock {
+                clocks += 1;
+            }
+        }
+        assert!(clocks <= 1, "clock wedged after high-rate burst: {clocks} clocks in 50 samples");
+
+        let nan = ArpControl { steps: f32::NAN, ..control() };
+        let zero = ArpControl { steps: 0.0, ..control() };
+        a.tick(&nan, None);
+        a.tick(&zero, None);
+        assert!(a.pos.is_finite() && a.pos >= 0.0 && a.pos < 2.0, "non-finite/unwrapped pos: {}", a.pos);
     }
 }

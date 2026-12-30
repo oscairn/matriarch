@@ -16,7 +16,8 @@ impl BbdDelay {
 
     /// The bytes its delay lines take at `sample_rate`, beside its own size.
     pub fn buffer_bytes(sample_rate: f32, cal: &Calibration) -> usize {
-        va_dsp::bbd::BbdDelay::buffer_bytes(sample_rate, &cal.bbd_params())
+        let rate = if sample_rate.is_finite() { sample_rate.clamp(8_000.0, 384_000.0) } else { 48_000.0 };
+        va_dsp::bbd::BbdDelay::buffer_bytes(rate, &cal.bbd_params())
     }
 
     /// May allocate: not for the audio thread.
@@ -136,5 +137,16 @@ mod tests {
         let short_hf = measure_hf_echo(60.0);
         let long_hf = measure_hf_echo(520.0);
         assert!(short_hf > long_hf * 2.5, "60 ms BBD ({short_hf}) should preserve much more 4 kHz energy than 520 ms ({long_hf})");
+    }
+
+    #[test]
+    fn buffer_bytes_handles_non_finite_and_huge_sample_rates() {
+        let cal = Calibration::default();
+        let nom = BbdDelay::buffer_bytes(48_000.0, &cal);
+        let max = BbdDelay::buffer_bytes(384_000.0, &cal);
+        assert_eq!(BbdDelay::buffer_bytes(f32::NAN, &cal), nom);
+        assert_eq!(BbdDelay::buffer_bytes(f32::INFINITY, &cal), nom);
+        assert_eq!(BbdDelay::buffer_bytes(f32::NEG_INFINITY, &cal), nom);
+        assert_eq!(BbdDelay::buffer_bytes(1e30, &cal), max);
     }
 }
