@@ -23,7 +23,9 @@ use oscairn_plugin::{
 use std::ffi::{c_char, c_void, CStr};
 use std::sync::Arc;
 
+mod denormals;
 pub mod lights;
+use denormals::Ftz;
 use lights::Lights;
 
 /// Stable CLAP parameter IDs for Oscairn Matriarch.
@@ -527,15 +529,15 @@ fn settings_from(params: &Params, tempo: Option<f32>) -> Settings {
         panel: Panel {
             arp_on: on(id::ARP_PLAY),
             arp_mode: ArpMode::from_value(p(id::ARP_MODE)),
-            arp_octaves: p(id::ARP_OCTAVES) as u8,
+            arp_octaves: p(id::ARP_OCTAVES).round() as u8,
             arp_hold: on(id::ARP_HOLD),
             arp_bpm: tempo.filter(|_| on(id::ARP_CLOCK)).unwrap_or(p(id::ARP_RATE)),
-            arp_division: p(id::ARP_DIVISION) as u8,
+            arp_division: p(id::ARP_DIVISION).round() as u8,
             arp_swing: p(id::ARP_SWING),
             arp_gate: p(id::ARP_GATE),
             arp_source: ArpSource::from_value(p(id::ARP_SOURCE)),
-            seq_length: p(id::SEQ_LENGTH) as u16,
-            lfo_range: p(id::LFO_RANGE) as u8,
+            seq_length: p(id::SEQ_LENGTH).round() as u16,
+            lfo_range: p(id::LFO_RANGE).round() as u8,
             lfo_second_set: on(id::LFO_SHAPE_SET),
             lfo_pitch_assign: PitchAssign::from_value(p(id::LFO_PITCH_ASSIGN)),
             wheel_scales_lfo: on(id::WHEEL_MODE),
@@ -670,8 +672,8 @@ impl Plugin for Matriarch {
             Event::Expression { note, kind: CLAP_NOTE_EXPRESSION_TUNING, value } => engine.set_note_tuning(core_note(note), value as f32),
             Event::Expression { note, kind: CLAP_NOTE_EXPRESSION_VOLUME, value } => engine.set_note_volume(core_note(note), value as f32),
             Event::Expression { kind: CLAP_NOTE_EXPRESSION_PRESSURE, value, .. } => engine.aftertouch(value as f32),
-            Event::Midi { data: [status, value, _], .. } if status & 0xf0 == 0xd0 => engine.aftertouch(f32::from(value) / 127.0),
-            Event::Midi { data: [status, _, value], .. } if status & 0xf0 == 0xa0 => engine.aftertouch(f32::from(value) / 127.0),
+            Event::Midi { data: [status, value, _], .. } if status & 0xf0 == 0xd0 => engine.aftertouch(f32::from(value & 0x7f) / 127.0),
+            Event::Midi { data: [status, _, value], .. } if status & 0xf0 == 0xa0 => engine.aftertouch(f32::from(value & 0x7f) / 127.0),
             Event::Midi { data: [status, lsb, msb], .. } if status & 0xf0 == 0xe0 => {
                 let raw = (i32::from(msb & 0x7f) << 7) | i32::from(lsb & 0x7f);
                 engine.pitch_bend((raw - 8192) as f32 / 8192.0);
@@ -679,9 +681,9 @@ impl Plugin for Matriarch {
             Event::Midi { data: [status, controller, value], .. } if status & 0xf0 == 0xb0 => {
                 let channel = core_note(Note { channel: i16::from(status & 0x0f), ..Note::ANY });
                 match controller {
-                    1 => engine.mod_wheel(f32::from(value) / 127.0),
-                    11 => engine.expression(f32::from(value) / 127.0),
-                    64 => engine.pedal(f32::from(value) / 127.0),
+                    1 => engine.mod_wheel(f32::from(value & 0x7f) / 127.0),
+                    11 => engine.expression(f32::from(value & 0x7f) / 127.0),
+                    64 => engine.pedal(f32::from(value & 0x7f) / 127.0),
                     120 => engine.choke(channel),
                     121 => {
                         engine.pedal(0.0);
@@ -702,6 +704,7 @@ impl Plugin for Matriarch {
     }
 
     fn render(&mut self, block: &mut Block) {
+        let _ftz = Ftz::new();
         let frames = block.frames();
         let Some(engine) = self.current(block) else {
             return;
