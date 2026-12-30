@@ -9,19 +9,28 @@ export component SignalFlow inherits OscairnWidget {
     in property <[string]> texts;
     in property <[int]> steps;
     in property <int> focused: -1;
+    pure function st(px: length, py: length, pw: length, ph: length, l: string, i: int) -> Stop {
+        {
+            x: root.width > 1px ? max(0.0, min(0.999, px / root.width)) : 0.0,
+            y: root.height > 1px ? max(0.0, min(0.999, py / root.height)) : 0.0,
+            w: root.width > 1px ? max(0.001, min(1.0 - max(0.0, min(0.999, px / root.width)), pw / root.width)) : 1.0,
+            h: root.height > 1px ? max(0.001, min(1.0 - max(0.0, min(0.999, py / root.height)), ph / root.height)) : 1.0,
+            label: l, kind: "value", index: i
+        }
+    }
     out property <[Stop]> stops: [
-        { x: 0.01, y: 0.06, w: 0.23, h: 0.16, label: "Osc 1 Level", kind: "value", index: 3 },
-        { x: 0.01, y: 0.23, w: 0.23, h: 0.16, label: "Osc 2 Level", kind: "value", index: 5 },
-        { x: 0.01, y: 0.40, w: 0.23, h: 0.16, label: "Osc 3 Level", kind: "value", index: 7 },
-        { x: 0.01, y: 0.57, w: 0.23, h: 0.16, label: "Osc 4 Level", kind: "value", index: 9 },
-        { x: 0.01, y: 0.75, w: 0.23, h: 0.20, label: "CP3 Drive", kind: "value", index: 11 },
-        { x: 0.26, y: 0.06, w: 0.17, h: 0.42, label: "Filter Cutoff", kind: "value", index: 13 },
-        { x: 0.44, y: 0.06, w: 0.17, h: 0.42, label: "Filter Spacing", kind: "value", index: 14 },
-        { x: 0.26, y: 0.50, w: 0.35, h: 0.44, label: "Resonance 1", kind: "value", index: 15 },
-        { x: 0.63, y: 0.06, w: 0.22, h: 0.30, label: "Delay Time", kind: "value", index: 20 },
-        { x: 0.63, y: 0.38, w: 0.22, h: 0.28, label: "Delay Feedback", kind: "value", index: 22 },
-        { x: 0.63, y: 0.68, w: 0.22, h: 0.26, label: "Delay Mix", kind: "value", index: 23 },
-        { x: 0.87, y: 0.06, w: 0.12, h: 0.88, label: "Volume", kind: "value", index: 1 }
+        st(ox, top, ow, och, "Osc 1 Level", 3),
+        st(ox, top + och + ogp, ow, och, "Osc 2 Level", 5),
+        st(ox, top + 2 * (och + ogp), ow, och, "Osc 3 Level", 7),
+        st(ox, top + 3 * (och + ogp), ow, och, "Osc 4 Level", 9),
+        st(ox, top + 4 * (och + ogp), ow, och, "CP3 Drive", 11),
+        st(fx + fp, top + fhh + 2px, fcw, fch, "Filter Cutoff", 13),
+        st(fx + 2 * fp + fcw, top + fhh + 2px, fcw, fch, "Filter Spacing", 14),
+        st(fx + fp, top + fgy + 2px, flw, flh, "Resonance 1", 15),
+        st(dx + fp, top + dcy, drw, drh, "Delay Time", 20),
+        st(dx + fp, top + dcy + drh + fp * 0.6, drw, drh, "Delay Feedback", 22),
+        st(dx + fp, top + dcy + 2 * (drh + fp * 0.6), drw, drh, "Delay Mix", 23),
+        st(ax, top, aw, bh, "Volume", 1)
     ];
     callback select(int); callback begin(int); callback set(int, float); callback end(int);
 
@@ -40,6 +49,19 @@ export component SignalFlow inherits OscairnWidget {
     property <length> fw: uw * 0.365; property <length> fx: ox + ow + ag;
     property <length> dw: uw * 0.255; property <length> dx: fx + fw + ag;
     property <length> aw: uw * 0.135; property <length> ax: dx + dw + ag;
+    property <length> ogp: compact ? 3px : 5px;
+    property <length> och: max(22px, (bh - 4 * ogp) / 5);
+    property <length> fp: compact ? 5px : 7px;
+    property <length> fhh: compact ? 16px : 20px;
+    property <length> fcw: max(36px, (fw - 3 * fp) / 2);
+    property <length> fch: compact ? 44px : 60px;
+    property <length> fgy: fhh + fch + fp;
+    property <length> flw: max(20px, fw - 2 * fp);
+    property <length> flh: max(26px, bh - fgy - fp - 2px);
+    property <length> dth: max(30px, (bh - fhh - 3 * fp) * 0.44);
+    property <length> dcy: fhh + dth + fp;
+    property <length> drw: max(20px, dw - 2 * fp);
+    property <length> drh: max(18px, (bh - dcy - 3 * fp) / 3);
 
     property <color> co1: Theme.accent;
     property <color> co2: Theme.operators[1];
@@ -73,9 +95,7 @@ export component SignalFlow inherits OscairnWidget {
         property <int> li: i == 0 ? 3 : (i == 1 ? 5 : (i == 2 ? 7 : (i == 3 ? 9 : 11)));
         property <int> wi: i == 0 ? 2 : (i == 1 ? 4 : (i == 2 ? 6 : (i == 3 ? 8 : 10)));
         property <color> c: i == 0 ? root.co1 : (i == 1 ? root.co2 : (i == 2 ? root.co3 : (i == 3 ? root.co4 : Theme.danger)));
-        property <length> gp: root.compact ? 3px : 5px;
-        property <length> ch: max(22px, (root.bh - 4 * gp) / 5);
-        x: root.ox; y: root.top + i * (ch + gp); width: root.ow; height: ch;
+        x: root.ox; y: root.top + i * (root.och + root.ogp); width: root.ow; height: root.och;
         background: Theme.surface; border-radius: 4px; clip: true;
         border-width: root.focused == i ? Theme.stroke : Theme.hair;
         border-color: root.focused == i ? Theme.focus : c.with-alpha(0.65);
@@ -92,23 +112,18 @@ export component SignalFlow inherits OscairnWidget {
 
     // Stage 2: Dual 24 dB Ladder Stereo Filter
     Rectangle {
-        property <length> fp: root.compact ? 5px : 7px;
-        property <length> hh: root.compact ? 16px : 20px;
-        property <length> cw: max(36px, (root.fw - 3 * fp) / 2);
-        property <length> ch: root.compact ? 44px : 60px;
-        property <length> gy: hh + ch + fp;
         x: root.fx; y: root.top; width: root.fw; height: root.bh;
         background: Theme.surface; border-radius: 4px; clip: true;
         border-width: (root.focused >= 5 && root.focused <= 7) ? Theme.stroke : Theme.hair;
         border-color: (root.focused >= 5 && root.focused <= 7) ? Theme.focus : Theme.border;
-        Text { x: fp; y: 2px; width: root.fw * 0.48; height: hh; text: root.tight ? "LADDER" : "DUAL LADDER"; color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
-        Text { x: root.fw * 0.44; y: 2px; width: root.fw * 0.56 - fp; height: hh; text: root.texts[12]; color: Theme.muted; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+        Text { x: root.fp; y: 2px; width: root.fw * 0.48; height: root.fhh; text: root.tight ? "LADDER" : "DUAL LADDER"; color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
+        Text { x: root.fw * 0.44; y: 2px; width: root.fw * 0.56 - root.fp; height: root.fhh; text: root.texts[12]; color: Theme.muted; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
 
         for f in 2: Rectangle {
             property <int> pi: f == 0 ? 13 : 14;
             property <int> ri: f == 0 ? 15 : 16;
             property <color> fc: f == 0 ? root.co1 : root.cf2;
-            x: fp + f * (cw + fp); y: hh + 2px; width: cw; height: ch;
+            x: root.fp + f * (root.fcw + root.fp); y: root.fhh + 2px; width: root.fcw; height: root.fch;
             background: Theme.raised; border-radius: 3px; clip: true;
             border-width: root.focused == (5 + f) ? Theme.stroke : Theme.hair;
             border-color: root.focused == (5 + f) ? Theme.focus : fc.with-alpha(0.75);
@@ -121,7 +136,7 @@ export component SignalFlow inherits OscairnWidget {
         }
 
         Rectangle {
-            x: fp; y: gy + 2px; width: max(20px, root.fw - 2 * fp); height: max(26px, root.bh - gy - fp - 2px);
+            x: root.fp; y: root.fgy + 2px; width: root.flw; height: root.flh;
             background: Theme.background; border-radius: 3px; border-width: Theme.hair; border-color: Theme.border.with-alpha(0.6); clip: true;
             Rectangle { x: 0; y: parent.height * 0.5; width: 100%; height: 1px; background: Theme.border.with-alpha(0.25); }
             Rectangle { x: parent.width * 0.5; y: 0; width: 1px; height: 100%; background: Theme.border.with-alpha(0.25); }
@@ -134,20 +149,15 @@ export component SignalFlow inherits OscairnWidget {
 
     // Stage 3: Stereo BBD Analog Delay
     Rectangle {
-        property <length> dp: root.compact ? 5px : 7px;
-        property <length> hh: root.compact ? 16px : 20px;
-        property <length> th: max(30px, (root.bh - hh - 3 * dp) * 0.44);
-        property <length> cy: hh + th + dp;
-        property <length> rh: max(18px, (root.bh - cy - 3 * dp) / 3);
         x: root.dx; y: root.top; width: root.dw; height: root.bh;
         background: Theme.surface; border-radius: 4px; clip: true;
         border-width: (root.focused >= 8 && root.focused <= 10) ? Theme.stroke : Theme.hair;
         border-color: (root.focused >= 8 && root.focused <= 10) ? Theme.focus : Theme.border;
-        Text { x: dp; y: 2px; width: root.dw * 0.52; height: hh; text: "BBD DELAY"; color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
-        Text { x: root.dw * 0.48; y: 2px; width: root.dw * 0.52 - dp; height: hh; text: root.texts[19]; color: root.cdl; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+        Text { x: root.fp; y: 2px; width: root.dw * 0.52; height: root.fhh; text: "BBD DELAY"; color: Theme.ink; font-size: root.f0; font-weight: 700; vertical-alignment: center; }
+        Text { x: root.dw * 0.48; y: 2px; width: root.dw * 0.52 - root.fp; height: root.fhh; text: root.texts[19]; color: root.cdl; font-size: root.f0; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
 
         BbdTapPlot {
-            x: dp; y: hh + 2px; width: max(20px, root.dw - 2 * dp); height: th;
+            x: root.fp; y: root.fhh + 2px; width: root.drw; height: root.dth;
             time: root.values[20]; spacing: root.values[21]; feedback: root.values[22];
             ping-pong: root.ping-pong; compact: root.compact; font-sz: root.f0;
             col-l: root.co1; col-r: root.cdl; bg: Theme.background;
@@ -160,7 +170,7 @@ export component SignalFlow inherits OscairnWidget {
         for d in 3: Rectangle {
             property <int> pi: d == 0 ? 20 : (d == 1 ? 22 : 23);
             property <color> dc: d == 0 ? root.co1 : (d == 1 ? root.cdl : Theme.positive);
-            x: dp; y: cy + d * (rh + dp * 0.6); width: max(20px, root.dw - 2 * dp); height: rh;
+            x: root.fp; y: root.dcy + d * (root.drh + root.fp * 0.6); width: root.drw; height: root.drh;
             background: Theme.raised; border-radius: 3px; clip: true;
             border-width: root.focused == (8 + d) ? Theme.stroke : Theme.hair;
             border-color: root.focused == (8 + d) ? Theme.focus : dc.with-alpha(0.5);
