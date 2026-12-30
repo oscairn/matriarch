@@ -284,6 +284,16 @@ struct Playing {
     kb_cv: f32,
 }
 
+/// Clamps `v` into `[lo, hi]`, returning `fallback` when `v` is NaN or infinite.
+#[inline]
+fn finite_clamp(v: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
+    if v.is_finite() {
+        v.clamp(lo, hi)
+    } else {
+        fallback
+    }
+}
+
 /// Complete `#![no_std]` semi-modular 4-voice paraphonic analog synthesizer engine.
 pub struct Engine {
     sr: f32,
@@ -348,7 +358,7 @@ impl Engine {
     }
 
     pub fn with_calibration(sample_rate: f32, settings: Settings, cal: Calibration) -> Self {
-        let sr = sample_rate.max(8_000.0);
+        let sr = finite_clamp(sample_rate, 8_000.0, 384_000.0, 48_000.0);
         let mut filter1 = AnalogLadder::new(sr);
         let mut filter2 = AnalogLadder::new(sr);
         filter1.set_drive(cal.ladder_drive);
@@ -450,7 +460,7 @@ impl Engine {
     }
 
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
-        self.sr = sample_rate.max(8_000.0);
+        self.sr = finite_clamp(sample_rate, 8_000.0, 384_000.0, 48_000.0);
         self.tap = TapTempo::default();
         for osc in &mut self.oscs {
             osc.set_sample_rate(self.sr);
@@ -665,7 +675,7 @@ impl Engine {
     /// Triggers a note-on, calling `on_end` if an existing note had to be stolen.
     pub fn note_on(&mut self, note: Note, velocity: f32, mut on_end: impl FnMut(Note)) {
         self.report_shed(&mut on_end);
-        let velocity = velocity.clamp(0.0, 1.0);
+        let velocity = finite_clamp(velocity, 0.0, 1.0, 0.0);
         self.modular.kb_key = f32::from(note.key);
         self.modular.kb_velocity = velocity;
         if self.modular.arp_running {
@@ -818,24 +828,25 @@ impl Engine {
     }
 
     pub fn pitch_bend(&mut self, bend: f32) {
-        self.pitch_bend = bend.clamp(-1.0, 1.0);
+        self.pitch_bend = finite_clamp(bend, -1.0, 1.0, 0.0);
     }
 
     pub fn mod_wheel(&mut self, value: f32) {
-        self.mod_wheel = value.clamp(0.0, 1.0);
+        self.mod_wheel = finite_clamp(value, 0.0, 1.0, 0.0);
     }
 
     /// Key pressure (`0.0..=1.0`), for the KB AT jack.
     pub fn aftertouch(&mut self, value: f32) {
-        self.modular.aftertouch = value.clamp(0.0, 1.0);
+        self.modular.aftertouch = finite_clamp(value, 0.0, 1.0, 0.0);
     }
 
     /// The expression pedal (`0.0..=1.0`), for the Exp Pedal jack.
     pub fn expression(&mut self, value: f32) {
-        self.modular.expression = value.clamp(0.0, 1.0);
+        self.modular.expression = finite_clamp(value, 0.0, 1.0, 0.0);
     }
 
     pub fn set_note_tuning(&mut self, filter: Note, semitones: f32) {
+        let semitones = finite_clamp(semitones, -120.0, 120.0, 0.0);
         for v in &mut self.voices {
             if v.note.is_some_and(|n| n.matches(filter)) {
                 v.tuning = semitones;
@@ -844,9 +855,10 @@ impl Engine {
     }
 
     pub fn set_note_volume(&mut self, filter: Note, gain: f32) {
+        let gain = finite_clamp(gain, 0.0, 4.0, 1.0);
         for v in &mut self.voices {
             if v.note.is_some_and(|n| n.matches(filter)) {
-                v.volume = gain.max(0.0);
+                v.volume = gain;
             }
         }
     }
@@ -918,7 +930,8 @@ impl Engine {
             v if v < STOP_V => false,
             _ => m.arp_running,
         };
-        let beat = p.arp_bpm / (60.0 * self.sr) * volts_to_ratio(m.cv(JackIn::ArpRate));
+        let bpm = finite_clamp(p.arp_bpm, 1.0, 999.0, 120.0);
+        let beat = (bpm / (60.0 * self.sr) * volts_to_ratio(m.cv(JackIn::ArpRate))).max(1e-9);
         let division = ARP_DIVISIONS[usize::from(p.arp_division).min(ARP_DIVISIONS.len() - 1)].1;
         let control = ArpControl {
             running: running && p.arp_source != ArpSource::Rec,
@@ -1083,7 +1096,7 @@ impl Engine {
         let knob = ((self.settings.delay_time_ms - cal.bbd_min_ms) / (cal.bbd_max_ms - cal.bbd_min_ms)).clamp(0.0, 1.0);
         let beats = DELAY_DIVISIONS[(knob * (DELAY_DIVISIONS.len() - 1) as f32 + 0.5) as usize];
         let mut ms = beats * self.modular.sync_beat * 1_000.0 / self.sr;
-        if ms <= 0.0 {
+        if !ms.is_finite() || ms <= 0.0 || !cal.bbd_max_ms.is_finite() || cal.bbd_max_ms <= 0.0 {
             return self.settings.delay_time_ms;
         }
         // An echo later than the line holds lands on the beat before it.
@@ -1337,12 +1350,13 @@ impl Engine {
             let cut2_cv = self.patchbay.eval(PatchDest::Cutoff2In, &signals, norm_cut);
 
             let kb_oct = kb_cv * self.settings.kb_track;
-            let f1_hz = (cutoff_hz * cut_tol1 * (kb_oct + cut1_cv * self.cal.cutoff_cv_octaves + cutoff_volts[0]).exp2_())
-                .clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
+            let cutoff_hi = self.cal.cutoff_max_hz.min(0.45 * self.sr);
+            let f1_hz =
+                (cutoff_hz * cut_tol1 * (kb_oct + cut1_cv * self.cal.cutoff_cv_octaves + cutoff_volts[0]).exp2_()).clamp(self.cal.cutoff_min_hz, cutoff_hi);
             let f2_hz = (cutoff_hz
                 * cut_tol2
                 * (kb_oct + self.settings.filter_spacing_st * (1.0 / 12.0) + cut2_cv * self.cal.cutoff_cv_octaves + cutoff_volts[1]).exp2_())
-            .clamp(self.cal.cutoff_min_hz, self.cal.cutoff_max_hz);
+            .clamp(self.cal.cutoff_min_hz, cutoff_hi);
 
             let in1 = if PANEL { self.modular.audio(JackIn::Vcf1In, cp3_out) } else { cp3_out };
             let y1 = self.filter1.tick(in1, f1_hz, res1 * res_tol1);
@@ -1395,6 +1409,8 @@ impl Engine {
 
             let out_l = del_l * gain;
             let out_r = del_r * gain;
+            let out_l = if out_l.is_finite() { out_l } else { 0.0 };
+            let out_r = if out_r.is_finite() { out_r } else { 0.0 };
             if PANEL {
                 self.modular.volts.set(JackOut::MainLeft, del_l * AUDIO_V);
                 self.modular.volts.set(JackOut::MainRight, del_r * AUDIO_V);
@@ -1404,7 +1420,9 @@ impl Engine {
             block_peak = block_peak.max(out_l.abs().max(out_r.abs()));
         }
 
-        self.out_peak = block_peak;
+        if frames > 0 {
+            self.out_peak = block_peak;
+        }
         if !(PANEL && util_used) {
             // It runs on for its light, a block at a time.
             self.advance_util_lfo(util_hz, frames);
@@ -2408,5 +2426,66 @@ mod tests {
         eng.render(&mut l, &mut r, |_| {});
         assert_eq!(osc_targets(&eng), [60.0, 64.0, 67.0, 71.0]);
         assert_eq!(eng.osc_pitch, [60.0, 64.0, 67.0, 71.0]);
+    }
+
+    #[test]
+    fn synced_delay_with_zero_or_non_finite_bpm_never_hangs_or_produces_nan() {
+        for bpm in [0.0, -60.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut s = Settings { delay_mix: 0.5, ..Settings::default() };
+            s.panel.delay_sync = true;
+            s.panel.arp_on = true;
+            s.panel.arp_bpm = bpm;
+            let mut eng = Engine::new(48_000.0, s);
+            eng.note_on(note(1, 60), 0.8, |_| {});
+            let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+            eng.render(&mut l, &mut r, |_| {});
+            assert!(l.iter().chain(r.iter()).all(|x| x.is_finite()), "bpm={bpm}");
+            assert!(eng.synced_delay_ms().is_finite(), "bpm={bpm}");
+        }
+    }
+
+    #[test]
+    fn non_finite_inputs_and_rates_stay_finite() {
+        for sr in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.0, -48_000.0] {
+            let mut eng = Engine::new(sr, Settings::default());
+            eng.note_on(note(1, 60), f32::NAN, |_| {});
+            eng.pitch_bend(f32::NAN);
+            eng.mod_wheel(f32::INFINITY);
+            eng.aftertouch(f32::NEG_INFINITY);
+            eng.expression(f32::NAN);
+            eng.set_note_tuning(note(1, 60), f32::NAN);
+            eng.set_note_volume(note(1, 60), f32::INFINITY);
+            let (mut l, mut r) = ([0.0f32; 128], [0.0f32; 128]);
+            eng.render(&mut l, &mut r, |_| {});
+            assert!(l.iter().chain(r.iter()).all(|x| x.is_finite()), "sr={sr}");
+        }
+    }
+
+    #[test]
+    fn sample_rates_self_oscillation_and_block_sizes_stay_bounded() {
+        for sr in [8_000.0, 44_100.0, 48_000.0, 88_200.0, 96_000.0, 192_000.0, 384_000.0] {
+            let s = Settings {
+                cutoff_hz: 18_000.0,
+                resonance_1: 1.0,
+                resonance_2: 1.0,
+                cp3_drive: 1.0,
+                delay_mix: 0.4,
+                delay_feedback: 0.9,
+                ..Settings::default()
+            };
+            let mut eng = Engine::new(sr, s);
+            eng.note_on(note(1, 60), 0.9, |_| {});
+            for frames in [0usize, 1, 64, 4096] {
+                let mut l = std::vec![0.0f32; frames];
+                let mut r = std::vec![0.0f32; frames];
+                eng.render(&mut l, &mut r, |_| {});
+                assert!(l.iter().chain(r.iter()).all(|x| x.is_finite() && x.abs() < 20.0), "sr={sr} frames={frames}");
+            }
+            // A zero-frame render must not wipe out_peak to zero while sounding.
+            let peak_before = eng.out_peak;
+            assert!(peak_before > 0.01, "sr={sr} peak_before={peak_before}");
+            eng.render(&mut [], &mut [], |_| {});
+            assert_eq!(eng.out_peak, peak_before, "sr={sr}: 0-frame render must preserve out_peak");
+        }
     }
 }

@@ -210,7 +210,7 @@ impl Volts {
 
     #[inline(always)]
     pub fn set(&mut self, out: JackOut, volts: f32) {
-        self.0[out as usize] = volts.clamp(-RAIL, RAIL);
+        self.0[out as usize] = if volts.is_finite() { volts.clamp(-RAIL, RAIL) } else { 0.0 };
     }
 }
 
