@@ -11,8 +11,8 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 va-dsp = { git = "https://github.com/oscairn/va-dsp.git", rev = "6db7a568646556c33988436f6c6eb164efa43bdb", default-features = false, features = ["libm", "alloc"] }
-oscairn-plugin = { git = "https://github.com/oscairn/oscairn", rev = "f04b9455f49206656079f952cb52c6675ab9a90a" }
-oscairn-layout = { git = "https://github.com/oscairn/oscairn", rev = "31c4f84fad6ed69b76015e869ed516cb50c4ca80" }
+oscairn-plugin = { git = "https://github.com/oscairn/oscairn", rev = "489b89d7946e503361d3499258d3b9bee93950cb" }
+oscairn-layout = { git = "https://github.com/oscairn/oscairn", rev = "b7674c4550a47d645d9ac7b3ec4dcbed6cdc0dca" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
