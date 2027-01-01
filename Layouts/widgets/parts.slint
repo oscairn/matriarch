@@ -1,139 +1,161 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Shared primitives for Matriarch widgets: arrow, horizontal drag, bar meter, and 24 dB ladder response curve.
+// Shared primitives for Matriarch widgets: arrow, drag, bar meters, 24 dB ladder curve, and BBD tap plot.
 export component Arrow {
-    in property <length> lx;
-    in property <length> ly;
-    in property <length> lw;
-    in property <color> ink;
+    in property <length> lx; in property <length> ly; in property <length> lw; in property <color> ink;
     x: lx; y: ly - 4px; width: max(6px, lw); height: 8px;
     Rectangle { x: 0; y: 3px; width: max(1px, parent.width - 4px); height: 2px; background: ink; }
     Path {
         x: max(0px, parent.width - 6px); y: 0; width: 6px; height: 8px; fill: ink;
-        viewbox-width: 6; viewbox-height: 8;
+        fit: preserve; viewbox-x: 0; viewbox-y: 0; viewbox-width: 6; viewbox-height: 8;
         MoveTo { x: 0; y: 1; } LineTo { x: 6; y: 4; } LineTo { x: 0; y: 7; } Close {}
     }
 }
 
 export component Drag {
     in property <float> val;
-    callback hit();
-    callback moved-to(float);
-    callback done();
+    in property <bool> vertical: false;
+    callback hit(); callback moved-to(float); callback done();
     property <float> v0;
+    property <bool> dragging: false;
     width: 100%; height: 100%;
     TouchArea {
         width: 100%; height: 100%;
         pointer-event(e) => {
-            if (e.kind == PointerEventKind.down) { v0 = root.val; root.hit(); }
-            else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.done(); }
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                v0 = root.val; dragging = true; root.hit();
+            } else if (dragging && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
+                dragging = false; root.done();
+            }
         }
-        moved => { root.moved-to(max(0, min(1, v0 + (self.mouse-x - self.pressed-x) / max(36px, parent.width)))); }
+        moved => {
+            if (self.pressed && dragging) {
+                let dx = self.mouse-x - self.pressed-x;
+                let dy = self.pressed-y - self.mouse-y;
+                let delta = root.vertical
+                    ? (abs(dy) >= abs(dx) ? dy / max(36px, parent.height) : dx / max(36px, parent.width))
+                    : (abs(dx) >= abs(dy) ? dx / max(36px, parent.width) : dy / max(36px, parent.height));
+                root.moved-to(max(0, min(1, v0 + delta)));
+            }
+        }
+    }
+}
+
+export component DragXY {
+    in property <float> val-x;
+    in property <float> val-y;
+    callback hit(); callback moved-to(float, float); callback done();
+    property <float> vx0; property <float> vy0;
+    property <bool> dragging: false;
+    width: 100%; height: 100%;
+    TouchArea {
+        width: 100%; height: 100%;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                vx0 = root.val-x; vy0 = root.val-y; dragging = true; root.hit();
+            } else if (dragging && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
+                dragging = false; root.done();
+            }
+        }
+        moved => {
+            if (self.pressed && dragging) {
+                root.moved-to(
+                    max(0, min(1, vx0 + (self.mouse-x - self.pressed-x) / max(36px, parent.width))),
+                    max(0, min(1, vy0 + (self.pressed-y - self.mouse-y) / max(36px, parent.height)))
+                );
+            }
+        }
     }
 }
 
 export component Bar {
-    in property <float> val;
-    in property <color> fill;
-    in property <color> track;
+    in property <float> val; in property <color> fill; in property <color> track;
     Rectangle {
         width: 100%; height: 100%; background: track; border-radius: 2px; clip: true;
         Rectangle { x: 0; y: 0; width: parent.width * max(0, min(1, root.val)); height: 100%; background: fill; border-radius: 2px; }
     }
 }
 
+export component BiBar {
+    in property <float> val; in property <color> fill; in property <color> track; in property <color> mid;
+    property <float> d: max(-0.5, min(0.5, root.val - 0.5));
+    Rectangle {
+        width: 100%; height: 100%; background: track; border-radius: 2px; clip: true;
+        Rectangle { x: d >= 0 ? parent.width * 0.5 : parent.width * (0.5 + d); y: 0; width: parent.width * abs(d); height: 100%; background: fill; }
+        Rectangle { x: parent.width * 0.5 - 0.5px; y: 0; width: 1px; height: 100%; background: mid; }
+    }
+}
+
 export component LadderCurve {
-    in property <float> cut;
-    in property <float> res;
-    in property <bool> highpass: false;
-    in property <color> stroke-col;
-    in property <color> fill-col: transparent;
-    in property <length> stroke-w: 2px;
-    in property <bool> show-fill: true;
+    in property <float> cut; in property <float> res; in property <bool> highpass: false;
+    in property <color> stroke-col; in property <color> fill-col: transparent;
+    in property <length> stroke-w: 2px; in property <bool> show-fill: true;
 
     property <float> w: max(1, root.width / 1px);
     property <float> h: max(1, root.height / 1px);
+    property <float> d: w / 128.0;
     property <float> fc: 0.08 + max(0, min(1, cut)) * 0.84;
+    property <float> r: max(0, min(1, res)) * 0.27;
 
-    pure function cy(u: float) -> float {
-        return h * max(0.06, min(0.96, 0.34
-            + (highpass
-                ? 1.15 * ((fc - u) + Math.sqrt((fc - u) * (fc - u) + 0.0016))
-                : 1.15 * ((u - fc) + Math.sqrt((u - fc) * (u - fc) + 0.0016)))
-            - max(0, min(1, res)) * 0.27 / (1.0 + (u - fc) * (u - fc) * 260.0)));
+    pure function cy(i: float) -> float {
+        let u = i / 128.0;
+        let du = highpass ? (fc - u) : (u - fc);
+        let d2 = du * du;
+        return h * max(0.06, min(0.96, 0.34 + 1.15 * (du + Math.sqrt(d2 + 0.0016)) - r / (1.0 + d2 * 260.0)));
     }
 
-    Path {
-        visible: show-fill;
-        width: 100%; height: 100%; fill: fill-col;
-        viewbox-width: w; viewbox-height: h;
-        MoveTo { x: 0; y: h; }
-        LineTo { x: 0; y: cy(0.0); }
-        LineTo { x: w * 0.025; y: cy(0.025); } LineTo { x: w * 0.050; y: cy(0.050); }
-        LineTo { x: w * 0.075; y: cy(0.075); } LineTo { x: w * 0.100; y: cy(0.100); }
-        LineTo { x: w * 0.125; y: cy(0.125); } LineTo { x: w * 0.150; y: cy(0.150); }
-        LineTo { x: w * 0.175; y: cy(0.175); } LineTo { x: w * 0.200; y: cy(0.200); }
-        LineTo { x: w * 0.225; y: cy(0.225); } LineTo { x: w * 0.250; y: cy(0.250); }
-        LineTo { x: w * 0.275; y: cy(0.275); } LineTo { x: w * 0.300; y: cy(0.300); }
-        LineTo { x: w * 0.325; y: cy(0.325); } LineTo { x: w * 0.350; y: cy(0.350); }
-        LineTo { x: w * 0.375; y: cy(0.375); } LineTo { x: w * 0.400; y: cy(0.400); }
-        LineTo { x: w * 0.425; y: cy(0.425); } LineTo { x: w * 0.450; y: cy(0.450); }
-        LineTo { x: w * 0.475; y: cy(0.475); } LineTo { x: w * 0.500; y: cy(0.500); }
-        LineTo { x: w * 0.525; y: cy(0.525); } LineTo { x: w * 0.550; y: cy(0.550); }
-        LineTo { x: w * 0.575; y: cy(0.575); } LineTo { x: w * 0.600; y: cy(0.600); }
-        LineTo { x: w * 0.625; y: cy(0.625); } LineTo { x: w * 0.650; y: cy(0.650); }
-        LineTo { x: w * 0.675; y: cy(0.675); } LineTo { x: w * 0.700; y: cy(0.700); }
-        LineTo { x: w * 0.725; y: cy(0.725); } LineTo { x: w * 0.750; y: cy(0.750); }
-        LineTo { x: w * 0.775; y: cy(0.775); } LineTo { x: w * 0.800; y: cy(0.800); }
-        LineTo { x: w * 0.825; y: cy(0.825); } LineTo { x: w * 0.850; y: cy(0.850); }
-        LineTo { x: w * 0.875; y: cy(0.875); } LineTo { x: w * 0.900; y: cy(0.900); }
-        LineTo { x: w * 0.925; y: cy(0.925); } LineTo { x: w * 0.950; y: cy(0.950); }
-        LineTo { x: w * 0.975; y: cy(0.975); } LineTo { x: w; y: cy(1.0); }
-        LineTo { x: w; y: h; }
-        Close {}
+    if show-fill: Path {
+        width: 100%; height: 100%; fill: fill-col; fit: preserve;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: w; viewbox-height: h;
+        MoveTo{x:0;y:h;}LineTo{x:0;y:cy(0);}
+        LineTo{x:d*1;y:cy(1);}LineTo{x:d*2;y:cy(2);}LineTo{x:d*3;y:cy(3);}LineTo{x:d*4;y:cy(4);}LineTo{x:d*5;y:cy(5);}LineTo{x:d*6;y:cy(6);}LineTo{x:d*7;y:cy(7);}LineTo{x:d*8;y:cy(8);}
+        LineTo{x:d*9;y:cy(9);}LineTo{x:d*10;y:cy(10);}LineTo{x:d*11;y:cy(11);}LineTo{x:d*12;y:cy(12);}LineTo{x:d*13;y:cy(13);}LineTo{x:d*14;y:cy(14);}LineTo{x:d*15;y:cy(15);}LineTo{x:d*16;y:cy(16);}
+        LineTo{x:d*17;y:cy(17);}LineTo{x:d*18;y:cy(18);}LineTo{x:d*19;y:cy(19);}LineTo{x:d*20;y:cy(20);}LineTo{x:d*21;y:cy(21);}LineTo{x:d*22;y:cy(22);}LineTo{x:d*23;y:cy(23);}LineTo{x:d*24;y:cy(24);}
+        LineTo{x:d*25;y:cy(25);}LineTo{x:d*26;y:cy(26);}LineTo{x:d*27;y:cy(27);}LineTo{x:d*28;y:cy(28);}LineTo{x:d*29;y:cy(29);}LineTo{x:d*30;y:cy(30);}LineTo{x:d*31;y:cy(31);}LineTo{x:d*32;y:cy(32);}
+        LineTo{x:d*33;y:cy(33);}LineTo{x:d*34;y:cy(34);}LineTo{x:d*35;y:cy(35);}LineTo{x:d*36;y:cy(36);}LineTo{x:d*37;y:cy(37);}LineTo{x:d*38;y:cy(38);}LineTo{x:d*39;y:cy(39);}LineTo{x:d*40;y:cy(40);}
+        LineTo{x:d*41;y:cy(41);}LineTo{x:d*42;y:cy(42);}LineTo{x:d*43;y:cy(43);}LineTo{x:d*44;y:cy(44);}LineTo{x:d*45;y:cy(45);}LineTo{x:d*46;y:cy(46);}LineTo{x:d*47;y:cy(47);}LineTo{x:d*48;y:cy(48);}
+        LineTo{x:d*49;y:cy(49);}LineTo{x:d*50;y:cy(50);}LineTo{x:d*51;y:cy(51);}LineTo{x:d*52;y:cy(52);}LineTo{x:d*53;y:cy(53);}LineTo{x:d*54;y:cy(54);}LineTo{x:d*55;y:cy(55);}LineTo{x:d*56;y:cy(56);}
+        LineTo{x:d*57;y:cy(57);}LineTo{x:d*58;y:cy(58);}LineTo{x:d*59;y:cy(59);}LineTo{x:d*60;y:cy(60);}LineTo{x:d*61;y:cy(61);}LineTo{x:d*62;y:cy(62);}LineTo{x:d*63;y:cy(63);}LineTo{x:d*64;y:cy(64);}
+        LineTo{x:d*65;y:cy(65);}LineTo{x:d*66;y:cy(66);}LineTo{x:d*67;y:cy(67);}LineTo{x:d*68;y:cy(68);}LineTo{x:d*69;y:cy(69);}LineTo{x:d*70;y:cy(70);}LineTo{x:d*71;y:cy(71);}LineTo{x:d*72;y:cy(72);}
+        LineTo{x:d*73;y:cy(73);}LineTo{x:d*74;y:cy(74);}LineTo{x:d*75;y:cy(75);}LineTo{x:d*76;y:cy(76);}LineTo{x:d*77;y:cy(77);}LineTo{x:d*78;y:cy(78);}LineTo{x:d*79;y:cy(79);}LineTo{x:d*80;y:cy(80);}
+        LineTo{x:d*81;y:cy(81);}LineTo{x:d*82;y:cy(82);}LineTo{x:d*83;y:cy(83);}LineTo{x:d*84;y:cy(84);}LineTo{x:d*85;y:cy(85);}LineTo{x:d*86;y:cy(86);}LineTo{x:d*87;y:cy(87);}LineTo{x:d*88;y:cy(88);}
+        LineTo{x:d*89;y:cy(89);}LineTo{x:d*90;y:cy(90);}LineTo{x:d*91;y:cy(91);}LineTo{x:d*92;y:cy(92);}LineTo{x:d*93;y:cy(93);}LineTo{x:d*94;y:cy(94);}LineTo{x:d*95;y:cy(95);}LineTo{x:d*96;y:cy(96);}
+        LineTo{x:d*97;y:cy(97);}LineTo{x:d*98;y:cy(98);}LineTo{x:d*99;y:cy(99);}LineTo{x:d*100;y:cy(100);}LineTo{x:d*101;y:cy(101);}LineTo{x:d*102;y:cy(102);}LineTo{x:d*103;y:cy(103);}LineTo{x:d*104;y:cy(104);}
+        LineTo{x:d*105;y:cy(105);}LineTo{x:d*106;y:cy(106);}LineTo{x:d*107;y:cy(107);}LineTo{x:d*108;y:cy(108);}LineTo{x:d*109;y:cy(109);}LineTo{x:d*110;y:cy(110);}LineTo{x:d*111;y:cy(111);}LineTo{x:d*112;y:cy(112);}
+        LineTo{x:d*113;y:cy(113);}LineTo{x:d*114;y:cy(114);}LineTo{x:d*115;y:cy(115);}LineTo{x:d*116;y:cy(116);}LineTo{x:d*117;y:cy(117);}LineTo{x:d*118;y:cy(118);}LineTo{x:d*119;y:cy(119);}LineTo{x:d*120;y:cy(120);}
+        LineTo{x:d*121;y:cy(121);}LineTo{x:d*122;y:cy(122);}LineTo{x:d*123;y:cy(123);}LineTo{x:d*124;y:cy(124);}LineTo{x:d*125;y:cy(125);}LineTo{x:d*126;y:cy(126);}LineTo{x:d*127;y:cy(127);}LineTo{x:w;y:cy(128);}
+        LineTo{x:w;y:h;}Close{}
     }
 
     Path {
         width: 100%; height: 100%; stroke: stroke-col; stroke-width: stroke-w;
-        viewbox-width: w; viewbox-height: h;
-        MoveTo { x: 0; y: cy(0.0); }
-        LineTo { x: w * 0.025; y: cy(0.025); } LineTo { x: w * 0.050; y: cy(0.050); }
-        LineTo { x: w * 0.075; y: cy(0.075); } LineTo { x: w * 0.100; y: cy(0.100); }
-        LineTo { x: w * 0.125; y: cy(0.125); } LineTo { x: w * 0.150; y: cy(0.150); }
-        LineTo { x: w * 0.175; y: cy(0.175); } LineTo { x: w * 0.200; y: cy(0.200); }
-        LineTo { x: w * 0.225; y: cy(0.225); } LineTo { x: w * 0.250; y: cy(0.250); }
-        LineTo { x: w * 0.275; y: cy(0.275); } LineTo { x: w * 0.300; y: cy(0.300); }
-        LineTo { x: w * 0.325; y: cy(0.325); } LineTo { x: w * 0.350; y: cy(0.350); }
-        LineTo { x: w * 0.375; y: cy(0.375); } LineTo { x: w * 0.400; y: cy(0.400); }
-        LineTo { x: w * 0.425; y: cy(0.425); } LineTo { x: w * 0.450; y: cy(0.450); }
-        LineTo { x: w * 0.475; y: cy(0.475); } LineTo { x: w * 0.500; y: cy(0.500); }
-        LineTo { x: w * 0.525; y: cy(0.525); } LineTo { x: w * 0.550; y: cy(0.550); }
-        LineTo { x: w * 0.575; y: cy(0.575); } LineTo { x: w * 0.600; y: cy(0.600); }
-        LineTo { x: w * 0.625; y: cy(0.625); } LineTo { x: w * 0.650; y: cy(0.650); }
-        LineTo { x: w * 0.675; y: cy(0.675); } LineTo { x: w * 0.700; y: cy(0.700); }
-        LineTo { x: w * 0.725; y: cy(0.725); } LineTo { x: w * 0.750; y: cy(0.750); }
-        LineTo { x: w * 0.775; y: cy(0.775); } LineTo { x: w * 0.800; y: cy(0.800); }
-        LineTo { x: w * 0.825; y: cy(0.825); } LineTo { x: w * 0.850; y: cy(0.850); }
-        LineTo { x: w * 0.875; y: cy(0.875); } LineTo { x: w * 0.900; y: cy(0.900); }
-        LineTo { x: w * 0.925; y: cy(0.925); } LineTo { x: w * 0.950; y: cy(0.950); }
-        LineTo { x: w * 0.975; y: cy(0.975); } LineTo { x: w; y: cy(1.0); }
+        stroke-line-join: round; stroke-line-cap: round; fit: preserve;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: w; viewbox-height: h;
+        MoveTo{x:0;y:cy(0);}
+        LineTo{x:d*1;y:cy(1);}LineTo{x:d*2;y:cy(2);}LineTo{x:d*3;y:cy(3);}LineTo{x:d*4;y:cy(4);}LineTo{x:d*5;y:cy(5);}LineTo{x:d*6;y:cy(6);}LineTo{x:d*7;y:cy(7);}LineTo{x:d*8;y:cy(8);}
+        LineTo{x:d*9;y:cy(9);}LineTo{x:d*10;y:cy(10);}LineTo{x:d*11;y:cy(11);}LineTo{x:d*12;y:cy(12);}LineTo{x:d*13;y:cy(13);}LineTo{x:d*14;y:cy(14);}LineTo{x:d*15;y:cy(15);}LineTo{x:d*16;y:cy(16);}
+        LineTo{x:d*17;y:cy(17);}LineTo{x:d*18;y:cy(18);}LineTo{x:d*19;y:cy(19);}LineTo{x:d*20;y:cy(20);}LineTo{x:d*21;y:cy(21);}LineTo{x:d*22;y:cy(22);}LineTo{x:d*23;y:cy(23);}LineTo{x:d*24;y:cy(24);}
+        LineTo{x:d*25;y:cy(25);}LineTo{x:d*26;y:cy(26);}LineTo{x:d*27;y:cy(27);}LineTo{x:d*28;y:cy(28);}LineTo{x:d*29;y:cy(29);}LineTo{x:d*30;y:cy(30);}LineTo{x:d*31;y:cy(31);}LineTo{x:d*32;y:cy(32);}
+        LineTo{x:d*33;y:cy(33);}LineTo{x:d*34;y:cy(34);}LineTo{x:d*35;y:cy(35);}LineTo{x:d*36;y:cy(36);}LineTo{x:d*37;y:cy(37);}LineTo{x:d*38;y:cy(38);}LineTo{x:d*39;y:cy(39);}LineTo{x:d*40;y:cy(40);}
+        LineTo{x:d*41;y:cy(41);}LineTo{x:d*42;y:cy(42);}LineTo{x:d*43;y:cy(43);}LineTo{x:d*44;y:cy(44);}LineTo{x:d*45;y:cy(45);}LineTo{x:d*46;y:cy(46);}LineTo{x:d*47;y:cy(47);}LineTo{x:d*48;y:cy(48);}
+        LineTo{x:d*49;y:cy(49);}LineTo{x:d*50;y:cy(50);}LineTo{x:d*51;y:cy(51);}LineTo{x:d*52;y:cy(52);}LineTo{x:d*53;y:cy(53);}LineTo{x:d*54;y:cy(54);}LineTo{x:d*55;y:cy(55);}LineTo{x:d*56;y:cy(56);}
+        LineTo{x:d*57;y:cy(57);}LineTo{x:d*58;y:cy(58);}LineTo{x:d*59;y:cy(59);}LineTo{x:d*60;y:cy(60);}LineTo{x:d*61;y:cy(61);}LineTo{x:d*62;y:cy(62);}LineTo{x:d*63;y:cy(63);}LineTo{x:d*64;y:cy(64);}
+        LineTo{x:d*65;y:cy(65);}LineTo{x:d*66;y:cy(66);}LineTo{x:d*67;y:cy(67);}LineTo{x:d*68;y:cy(68);}LineTo{x:d*69;y:cy(69);}LineTo{x:d*70;y:cy(70);}LineTo{x:d*71;y:cy(71);}LineTo{x:d*72;y:cy(72);}
+        LineTo{x:d*73;y:cy(73);}LineTo{x:d*74;y:cy(74);}LineTo{x:d*75;y:cy(75);}LineTo{x:d*76;y:cy(76);}LineTo{x:d*77;y:cy(77);}LineTo{x:d*78;y:cy(78);}LineTo{x:d*79;y:cy(79);}LineTo{x:d*80;y:cy(80);}
+        LineTo{x:d*81;y:cy(81);}LineTo{x:d*82;y:cy(82);}LineTo{x:d*83;y:cy(83);}LineTo{x:d*84;y:cy(84);}LineTo{x:d*85;y:cy(85);}LineTo{x:d*86;y:cy(86);}LineTo{x:d*87;y:cy(87);}LineTo{x:d*88;y:cy(88);}
+        LineTo{x:d*89;y:cy(89);}LineTo{x:d*90;y:cy(90);}LineTo{x:d*91;y:cy(91);}LineTo{x:d*92;y:cy(92);}LineTo{x:d*93;y:cy(93);}LineTo{x:d*94;y:cy(94);}LineTo{x:d*95;y:cy(95);}LineTo{x:d*96;y:cy(96);}
+        LineTo{x:d*97;y:cy(97);}LineTo{x:d*98;y:cy(98);}LineTo{x:d*99;y:cy(99);}LineTo{x:d*100;y:cy(100);}LineTo{x:d*101;y:cy(101);}LineTo{x:d*102;y:cy(102);}LineTo{x:d*103;y:cy(103);}LineTo{x:d*104;y:cy(104);}
+        LineTo{x:d*105;y:cy(105);}LineTo{x:d*106;y:cy(106);}LineTo{x:d*107;y:cy(107);}LineTo{x:d*108;y:cy(108);}LineTo{x:d*109;y:cy(109);}LineTo{x:d*110;y:cy(110);}LineTo{x:d*111;y:cy(111);}LineTo{x:d*112;y:cy(112);}
+        LineTo{x:d*113;y:cy(113);}LineTo{x:d*114;y:cy(114);}LineTo{x:d*115;y:cy(115);}LineTo{x:d*116;y:cy(116);}LineTo{x:d*117;y:cy(117);}LineTo{x:d*118;y:cy(118);}LineTo{x:d*119;y:cy(119);}LineTo{x:d*120;y:cy(120);}
+        LineTo{x:d*121;y:cy(121);}LineTo{x:d*122;y:cy(122);}LineTo{x:d*123;y:cy(123);}LineTo{x:d*124;y:cy(124);}LineTo{x:d*125;y:cy(125);}LineTo{x:d*126;y:cy(126);}LineTo{x:d*127;y:cy(127);}LineTo{x:w;y:cy(128);}
     }
 }
 
 export component BbdTapPlot {
-    in property <float> time;
-    in property <float> spacing;
-    in property <float> feedback;
-    in property <bool> ping-pong;
-    in property <bool> compact;
-    in property <length> font-sz;
-    in property <color> col-l;
-    in property <color> col-r;
-    in property <color> bg;
-    in property <color> border-col;
-    in property <length> border-w;
-    callback hit();
-    callback moved-to(float);
-    callback done();
+    in property <float> time; in property <float> spacing; in property <float> feedback;
+    in property <bool> ping-pong; in property <bool> compact; in property <length> font-sz;
+    in property <color> col-l; in property <color> col-r; in property <color> bg;
+    in property <color> border-col; in property <length> border-w;
+    callback hit(); callback moved-to(float); callback done();
 
     property <float> dt: 0.10 + time * 0.14;
     property <float> sp: (spacing - 0.5) * 0.10;
